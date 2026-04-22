@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Racetrack - Online Racing Game</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+h1{font-size:2.2rem;margin:18px 0 4px;background:linear-gradient(90deg,#ff4444,#4488ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{color:#777;margin-bottom:18px;font-size:.95rem}
+
+/* ---- lobby ---- */
+#lobby{text-align:center;padding:30px 20px;max-width:520px}
+#lobby p.rules{color:#aaa;line-height:1.6;margin-bottom:10px;font-size:.93rem}
+.modes{display:flex;gap:12px;justify-content:center;margin:24px 0;flex-wrap:wrap}
+.btn{padding:13px 26px;border:none;border-radius:11px;font-size:1.05rem;font-weight:600;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.btn:active{transform:translateY(0)}
+.btn-red{background:#ff4444;color:#fff}
+.btn-blue{background:#4488ff;color:#fff}
+.btn-green{background:#38a838;color:#fff}
+.btn-sm{padding:10px 20px;font-size:.92rem}
+#waitBox,#joinBox{margin-top:28px}
+.code{font-size:2.6rem;font-weight:700;letter-spacing:8px;color:#ff4444;background:#252540;padding:14px 30px;border-radius:12px;display:inline-block;margin:12px 0;cursor:pointer;user-select:all}
+.code:hover::after{content:' \1F4CB';font-size:1rem}
+input[type=text]{padding:13px 18px;font-size:1.4rem;letter-spacing:5px;text-align:center;border:2px solid #4488ff;border-radius:11px;background:#252540;color:#fff;width:210px;text-transform:uppercase}
+input::placeholder{letter-spacing:normal;font-size:.95rem}
+.status{margin-top:10px;min-height:1.4em}
+.warn{color:#ffaa00}.err{color:#ff4444}
+
+/* ---- game ---- */
+#game{display:none;text-align:center;padding:8px}
+#cWrap{overflow:auto;max-width:100vw;border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.5);margin:0 auto}
+canvas{display:block;background:#2d5a1b}
+#turn{font-size:1.35rem;font-weight:700;padding:10px 22px;border-radius:11px;margin:10px 0;display:inline-block}
+#msg{color:#ffaa00;min-height:1.4em;margin:4px 0}
+#info{display:flex;justify-content:center;gap:24px;margin:12px 0;flex-wrap:wrap}
+.ib{background:#252540;padding:8px 18px;border-radius:9px;font-size:.9rem}
+.ib .l{color:#777;font-size:.75rem}.ib .v{font-size:1.25rem;font-weight:700}
+#rematchBtn{display:none;margin-top:8px}
+.hidden{display:none!important}
+
+/* ---- how-to ---- */
+#howto{max-width:480px;margin:10px auto 0;background:#252540;border-radius:10px;padding:14px 18px;font-size:.85rem;color:#aaa;line-height:1.55;cursor:pointer}
+#howto summary{color:#bbb;font-weight:600;font-size:.95rem;margin-bottom:6px}
+#howto ul{padding-left:18px}
+</style>
+</head>
+<body>
+
+<h1>RACETRACK</h1>
+<p class="sub">The classic paper-and-pencil racing game — now online</p>
+
+<!-- ===== LOBBY ===== -->
+<div id="lobby">
+  <p class="rules">
+    Race around an oval track on a grid.<br>
+    Each turn you adjust your velocity by &plusmn;1 in X and/or Y.<br>
+    Momentum carries — plan ahead or crash!
+  </p>
+
+  <div class="modes">
+    <button class="btn btn-red"   onclick="createOnline()">Create Game</button>
+    <button class="btn btn-blue"  onclick="showJoin()">Join Game</button>
+    <button class="btn btn-green" onclick="startLocal()">Local 2-Player</button>
+  </div>
+
+  <div id="waitBox" class="hidden">
+    <p>Share this code with your friend:</p>
+    <div class="code" id="roomCode" onclick="copyCode()"></div>
+    <p class="status warn" id="waitStatus">Connecting to server&hellip;</p>
+  </div>
+
+  <div id="joinBox" class="hidden">
+    <p>Enter the room code:</p>
+    <input type="text" id="codeIn" maxlength="6" placeholder="CODE"
+           onkeydown="if(event.key==='Enter')joinOnline()">
+    <br><br>
+    <button class="btn btn-blue btn-sm" onclick="joinOnline()">Connect</button>
+    <p class="status" id="joinStatus"></p>
+  </div>
+
+  <details id="howto">
+    <summary>How to play</summary>
+    <ul>
+      <li>You start with <b>velocity (0,0)</b> at the bottom of the track.</li>
+      <li>Each turn, pick one of <b>9 possible moves</b> (green dots). Each adds &plusmn;1 (or 0) to your X and Y velocity.</li>
+      <li>Your new position = old position + new velocity. <b>Momentum carries over!</b></li>
+      <li>You <b>must stay on track</b>. If all 9 options are off-track your velocity resets to zero.</li>
+      <li>Go around the track and <b>reach the top</b>, then return to the <b>finish line</b> at the bottom to win.</li>
+      <li>Race direction is free — you choose the strategy!</li>
+    </ul>
+  </details>
+</div>
+
+<!-- ===== GAME ===== -->
+<div id="game">
+  <div id="turn"></div>
+  <p id="msg"></p>
+  <div id="cWrap"><canvas id="cv"></canvas></div>
+  <div id="info">
+    <div class="ib"><div class="l">Velocity</div><div class="v" id="dVel">(0, 0)</div></div>
+    <div class="ib"><div class="l">Turn</div><div class="v" id="dTurn">0</div></div>
+    <div class="ib"><div class="l">Lap progress</div><div class="v" id="dCp">—</div></div>
+  </div>
+  <button class="btn btn-green btn-sm" id="rematchBtn" onclick="rematch()">Rematch</button>
+</div>
+
+<!-- ===== JS ===== -->
+<script>
+/* =========================================================
+   CONSTANTS
+   ========================================================= */
+const GW = 38, GH = 26, CELL = 20;
+const CX = 19, CY = 13, ERX = 14, ERY = 9, THW = 2.7;
+const FINISH_Y = CY + ERY;           // y = 22  (bottom of ellipse)
+const TOP_THRESHOLD = CY - ERY + 3;  // y <= ~7  (must reach the top zone)
+const COL = ['#ff4444','#4488ff'];
+const NAM = ['Red','Blue'];
+
+/* =========================================================
+   TRACK (precomputed grid)
+   ========================================================= */
+const TG = [];          // TG[y][x] = true/false
+const centerPts = [];
+
+(function buildTrack(){
+  for(let t=0;t<Math.PI*2;t+=0.02)
+    centerPts.push({x:CX+ERX*Math.cos(t), y:CY+ERY*Math.sin(t)});
+  for(let y=0;y<GH;y++){
+    TG[y]=[];
+    for(let x=0;x<GW;x++){
+      let mn=1e9;
+      for(const p of centerPts){ const d=Math.hypot(x-p.x,y-p.y); if(d<mn)mn=d; }
+      TG[y][x]= mn<=THW;
+    }
+  }
+})();
+
+function ok(x,y){ return x>=0&&x<GW&&y>=0&&y<GH&&TG[y][x]; }
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let S=null, me=-1, online=false, local=false, conn=null, peer=null;
+
+function freshState(){
+  // start positions: bottom of ellipse, just below finish
+  const sy = FINISH_Y+1;
+  const cells=[]; for(let x=0;x<GW;x++) if(ok(x,sy)) cells.push(x);
+  const m=Math.floor(cells.length/2);
+  return {
+    p:[
+      {x:cells[m],   y:sy, vx:0,vy:0, trail:[], top:false, done:false},
+      {x:cells[m]-1||cells[m]+1, y:sy, vx:0,vy:0, trail:[], top:false, done:false}
+    ],
+    cur:0, tn:0, winner:-1, over:false
+  };
+}
+
+/* =========================================================
+   CANVAS / RENDER
+   ========================================================= */
+const cv=document.getElementById('cv'), cx=cv.getContext('2d');
+
+function initCv(){
+  cv.width=GW*CELL; cv.height=GH*CELL;
+  fitCv();
+}
+function fitCv(){
+  const mw=window.innerWidth-16;
+  if(cv.width>mw){
+    cv.style.width=mw+'px';
+    cv.style.height=(mw/cv.width*cv.height)+'px';
+  } else { cv.style.width=''; cv.style.height=''; }
+}
+window.addEventListener('resize',fitCv);
+
+function render(){
+  if(!S)return;
+  const W=cv.width, H=cv.height;
+  cx.clearRect(0,0,W,H);
+
+  // grass
+  cx.fillStyle='#2d5a1b'; cx.fillRect(0,0,W,H);
+
+  // track cells
+  for(let y=0;y<GH;y++) for(let x=0;x<GW;x++) if(TG[y][x]){
+    cx.fillStyle='#555'; cx.fillRect(x*CELL,y*CELL,CELL,CELL);
+  }
+
+  // grid lines (subtle)
+  cx.strokeStyle='rgba(255,255,255,.07)'; cx.lineWidth=.5;
+  for(let x=0;x<=GW;x++){cx.beginPath();cx.moveTo(x*CELL,0);cx.lineTo(x*CELL,H);cx.stroke();}
+  for(let y=0;y<=GH;y++){cx.beginPath();cx.moveTo(0,y*CELL);cx.lineTo(W,y*CELL);cx.stroke();}
+
+  // finish line (checkered)
+  for(let x=0;x<GW;x++) if(ok(x,FINISH_Y)){
+    for(let i=0;i<CELL;i+=5) for(let j=0;j<CELL;j+=5){
+      cx.fillStyle=((i/5+j/5)%2===0)?'#fff':'#333';
+      cx.fillRect(x*CELL+i,FINISH_Y*CELL+j,5,5);
+    }
+  }
+
+  // direction arrows
+  cx.fillStyle='rgba(255,255,255,.22)';cx.font='15px sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  const arrows=[
+    [CX+ERX-1, CY,   '\u2191'],   // right side up
+    [CX,        CY-ERY+1,'\u2190'],// top left
+    [CX-ERX+1, CY,   '\u2193'],   // left side down
+    [CX,        CY+ERY-1,'\u2192'] // bottom right
+  ];
+  for(const[ax,ay,ch] of arrows) if(ok(Math.round(ax),Math.round(ay)))
+    cx.fillText(ch,Math.round(ax)*CELL+CELL/2,Math.round(ay)*CELL+CELL/2);
+
+  // trails
+  for(let pi=0;pi<2;pi++){
+    const pl=S.p[pi], tr=pl.trail;
+    if(tr.length>1){
+      cx.strokeStyle=COL[pi]; cx.lineWidth=2; cx.globalAlpha=.45;
+      cx.beginPath(); cx.moveTo(tr[0].x*CELL+CELL/2,tr[0].y*CELL+CELL/2);
+      for(let i=1;i<tr.length;i++) cx.lineTo(tr[i].x*CELL+CELL/2,tr[i].y*CELL+CELL/2);
+      cx.lineTo(pl.x*CELL+CELL/2,pl.y*CELL+CELL/2);
+      cx.stroke(); cx.globalAlpha=1;
+    }
+    // trail dots
+    for(let i=0;i<tr.length;i++){
+      cx.fillStyle=COL[pi]; cx.globalAlpha=.25+.55*(i/Math.max(tr.length,1));
+      cx.beginPath(); cx.arc(tr[i].x*CELL+CELL/2,tr[i].y*CELL+CELL/2,3,0,6.3); cx.fill();
+    }
+    cx.globalAlpha=1;
+  }
+
+  // possible moves for active player (only if my turn)
+  if(!S.over && myTurn()){
+    const pl=S.p[S.cur];
+    for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){
+      const nx=pl.x+pl.vx+dx, ny=pl.y+pl.vy+dy;
+      const v=ok(nx,ny);
+      cx.fillStyle=v?'rgba(0,240,90,.35)':'rgba(255,60,60,.18)';
+      cx.beginPath(); cx.arc(nx*CELL+CELL/2,ny*CELL+CELL/2,CELL/2-2,0,6.3); cx.fill();
+      if(v){cx.strokeStyle='rgba(0,240,90,.75)';cx.lineWidth=2;
+        cx.beginPath();cx.arc(nx*CELL+CELL/2,ny*CELL+CELL/2,CELL/2-2,0,6.3);cx.stroke();}
+    }
+  }
+
+  // players
+  for(let pi=0;pi<2;pi++){
+    const pl=S.p[pi], px=pl.x*CELL+CELL/2, py=pl.y*CELL+CELL/2;
+    // glow
+    if(pi===S.cur&&!S.over){
+      cx.fillStyle=COL[pi]+'44';
+      cx.beginPath();cx.arc(px,py,CELL/2+5,0,6.3);cx.fill();
+    }
+    cx.fillStyle=COL[pi];
+    cx.beginPath();cx.arc(px,py,CELL/2-1,0,6.3);cx.fill();
+    cx.fillStyle='#fff';cx.font='bold 11px sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText('P'+(pi+1),px,py);
+    // velocity arrow
+    if(pl.vx||pl.vy){
+      cx.strokeStyle='#fff';cx.lineWidth=1.5;
+      cx.beginPath();cx.moveTo(px,py);cx.lineTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);cx.stroke();
+      // arrowhead
+      const a=Math.atan2(pl.vy,pl.vx);
+      cx.beginPath();
+      cx.moveTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);
+      cx.lineTo(px+pl.vx*CELL*.55-6*Math.cos(a-.4),py+pl.vy*CELL*.55-6*Math.sin(a-.4));
+      cx.moveTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);
+      cx.lineTo(px+pl.vx*CELL*.55-6*Math.cos(a+.4),py+pl.vy*CELL*.55-6*Math.sin(a+.4));
+      cx.stroke();
+    }
+  }
+  updateUI();
+}
+
+/* =========================================================
+   GAME LOGIC
+   ========================================================= */
+function myTurn(){ return local||S.cur===me; }
+
+function doMove(pi,dx,dy){
+  const pl=S.p[pi];
+  pl.trail.push({x:pl.x,y:pl.y});
+  const oldY=pl.y;
+  pl.vx+=dx; pl.vy+=dy;
+  pl.x+=pl.vx; pl.y+=pl.vy;
+
+  // checkpoint: visited the top
+  if(pl.y<=TOP_THRESHOLD) pl.top=true;
+
+  // win: reached finish zone after visiting top
+  if(pl.top && pl.y>=FINISH_Y && ok(pl.x,pl.y)){
+    S.winner=pi; S.over=true;
+    flash(NAM[pi]+' wins the race!');
+    document.getElementById('rematchBtn').style.display='inline-block';
+    render(); updateTurn(); return;
+  }
+
+  S.tn++; S.cur=1-S.cur;
+  fixStuck();
+  render(); updateTurn();
+}
+
+function fixStuck(){
+  const pl=S.p[S.cur];
+  let has=false;
+  for(let dx=-1;dx<=1&&!has;dx++) for(let dy=-1;dy<=1&&!has;dy++)
+    if(ok(pl.x+pl.vx+dx,pl.y+pl.vy+dy)) has=true;
+  if(!has){
+    pl.vx=0; pl.vy=0;
+    flash(NAM[S.cur]+' lost control — velocity reset!');
+  }
+}
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+function clickHandler(ex,ey){
+  if(!S||S.over||!myTurn())return;
+  const r=cv.getBoundingClientRect();
+  const sx=cv.width/r.width, sy=cv.height/r.height;
+  const mx=(ex-r.left)*sx, my=(ey-r.top)*sy;
+  const pl=S.p[S.cur];
+  let best=1e9, bx=null, by=null;
+  for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){
+    const nx=pl.x+pl.vx+dx, ny=pl.y+pl.vy+dy;
+    const d=Math.hypot(mx-nx*CELL-CELL/2, my-ny*CELL-CELL/2);
+    if(d<best&&d<CELL*1.3){best=d;bx=dx;by=dy;}
+  }
+  if(bx===null)return;
+  const nx=pl.x+pl.vx+bx, ny=pl.y+pl.vy+by;
+  if(!ok(nx,ny)){flash("Off track! Pick a green dot.");return;}
+  doMove(S.cur,bx,by);
+  if(online&&conn) conn.send({t:'m',dx:bx,dy:by});
+}
+
+cv.addEventListener('click',e=>clickHandler(e.clientX,e.clientY));
+cv.addEventListener('touchend',e=>{e.preventDefault();const t=e.changedTouches[0];clickHandler(t.clientX,t.clientY);});
+
+/* =========================================================
+   UI HELPERS
+   ========================================================= */
+function updateTurn(){
+  const el=document.getElementById('turn');
+  if(S.over){el.textContent=NAM[S.winner]+' wins!';el.style.background=COL[S.winner];el.style.color='#fff';return;}
+  const c=S.cur;
+  el.textContent=local?NAM[c]+"'s turn":(c===me?'Your turn!':'Waiting for opponent\u2026');
+  el.style.background=COL[c]+'30';el.style.color=COL[c];
+}
+function updateUI(){
+  const pi=local?S.cur:(me>=0?me:0), pl=S.p[pi];
+  document.getElementById('dVel').textContent='('+pl.vx+', '+pl.vy+')';
+  document.getElementById('dTurn').textContent=S.tn;
+  document.getElementById('dCp').textContent=pl.top?'\u2705 Top reached':'\u2B55 Reach the top';
+}
+function flash(m){
+  const el=document.getElementById('msg'); el.textContent=m;
+  setTimeout(()=>{if(el.textContent===m)el.textContent='';},3500);
+}
+
+/* =========================================================
+   NETWORKING (PeerJS)
+   ========================================================= */
+function createOnline(){
+  const code=Math.random().toString(36).substring(2,8).toUpperCase();
+  show('waitBox'); hide('joinBox');
+  document.getElementById('roomCode').textContent=code;
+  me=0; online=true;
+  const ws=document.getElementById('waitStatus');
+
+  peer=new Peer('racetrack-'+code,{debug:0});
+  peer.on('open',()=>{ ws.textContent='Waiting for opponent to join\u2026'; });
+  peer.on('connection',c=>{
+    conn=c;
+    c.on('open',()=>startGame());
+    c.on('data',onRemote);
+    c.on('close',()=>flash('Opponent disconnected'));
+  });
+  peer.on('error',e=>{ ws.textContent='Error: '+e.type; ws.className='status err'; });
+}
+
+function showJoin(){ show('joinBox'); hide('waitBox'); document.getElementById('codeIn').focus(); }
+
+function joinOnline(){
+  const code=document.getElementById('codeIn').value.trim().toUpperCase();
+  const js=document.getElementById('joinStatus');
+  if(code.length<4){js.textContent='Enter a valid code';js.className='status err';return;}
+  js.textContent='Connecting\u2026';js.className='status warn';
+  me=1; online=true;
+  peer=new Peer(undefined,{debug:0});
+  peer.on('open',()=>{
+    conn=peer.connect('racetrack-'+code,{reliable:true});
+    conn.on('open',()=>startGame());
+    conn.on('data',onRemote);
+    conn.on('error',()=>{js.textContent='Failed to connect';js.className='status err';});
+  });
+  peer.on('error',e=>{js.textContent='Error: '+e.type;js.className='status err';});
+}
+
+function onRemote(d){
+  if(d.t==='m') doMove(1-me,d.dx,d.dy);
+  else if(d.t==='re') startRound();
+}
+
+function copyCode(){
+  navigator.clipboard.writeText(document.getElementById('roomCode').textContent)
+    .then(()=>flash('Code copied!'));
+}
+
+/* =========================================================
+   GAME FLOW
+   ========================================================= */
+function startLocal(){ local=true; online=false; me=0; startGame(); }
+function startGame(){ hide('lobby'); document.getElementById('game').style.display='block'; startRound(); }
+function startRound(){
+  S=freshState();
+  document.getElementById('rematchBtn').style.display='none';
+  document.getElementById('msg').textContent='';
+  initCv(); render(); updateTurn();
+}
+function rematch(){ if(online&&conn)conn.send({t:'re'}); startRound(); }
+
+function show(id){document.getElementById(id).classList.remove('hidden');}
+function hide(id){document.getElementById(id).classList.add('hidden');}
+</script>
+</body>
+</html>
