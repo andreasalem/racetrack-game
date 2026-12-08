@@ -2,428 +2,195 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Racetrack - Online Racing Game</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;flex-direction:column;align-items:center}
-h1{font-size:2.2rem;margin:18px 0 4px;background:linear-gradient(90deg,#ff4444,#4488ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.sub{color:#777;margin-bottom:18px;font-size:.95rem}
-
-/* ---- lobby ---- */
-#lobby{text-align:center;padding:30px 20px;max-width:520px}
-#lobby p.rules{color:#aaa;line-height:1.6;margin-bottom:10px;font-size:.93rem}
-.modes{display:flex;gap:12px;justify-content:center;margin:24px 0;flex-wrap:wrap}
-.btn{padding:13px 26px;border:none;border-radius:11px;font-size:1.05rem;font-weight:600;cursor:pointer;transition:transform .12s,box-shadow .12s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.35)}
-.btn:active{transform:translateY(0)}
-.btn-red{background:#ff4444;color:#fff}
-.btn-blue{background:#4488ff;color:#fff}
-.btn-green{background:#38a838;color:#fff}
-.btn-sm{padding:10px 20px;font-size:.92rem}
-#waitBox,#joinBox{margin-top:28px}
-.code{font-size:2.6rem;font-weight:700;letter-spacing:8px;color:#ff4444;background:#252540;padding:14px 30px;border-radius:12px;display:inline-block;margin:12px 0;cursor:pointer;user-select:all}
-.code:hover::after{content:' \1F4CB';font-size:1rem}
-input[type=text]{padding:13px 18px;font-size:1.4rem;letter-spacing:5px;text-align:center;border:2px solid #4488ff;border-radius:11px;background:#252540;color:#fff;width:210px;text-transform:uppercase}
-input::placeholder{letter-spacing:normal;font-size:.95rem}
-.status{margin-top:10px;min-height:1.4em}
-.warn{color:#ffaa00}.err{color:#ff4444}
-
-/* ---- game ---- */
-#game{display:none;text-align:center;padding:8px}
-#cWrap{overflow:auto;max-width:100vw;border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.5);margin:0 auto}
-canvas{display:block;background:#2d5a1b}
-#turn{font-size:1.35rem;font-weight:700;padding:10px 22px;border-radius:11px;margin:10px 0;display:inline-block}
-#msg{color:#ffaa00;min-height:1.4em;margin:4px 0}
-#info{display:flex;justify-content:center;gap:24px;margin:12px 0;flex-wrap:wrap}
-.ib{background:#252540;padding:8px 18px;border-radius:9px;font-size:.9rem}
-.ib .l{color:#777;font-size:.75rem}.ib .v{font-size:1.25rem;font-weight:700}
-#rematchBtn{display:none;margin-top:8px}
-.hidden{display:none!important}
-
-/* ---- how-to ---- */
-#howto{max-width:480px;margin:10px auto 0;background:#252540;border-radius:10px;padding:14px 18px;font-size:.85rem;color:#aaa;line-height:1.55;cursor:pointer}
-#howto summary{color:#bbb;font-weight:600;font-size:.95rem;margin-bottom:6px}
-#howto ul{padding-left:18px}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0c10">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Racetrack: the paper-and-pencil racing game on a grid. Race friends online, the computer, or your own best time.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Racetrack">
+<title>Racetrack</title>
+<link rel="icon" href="game/icons/icon-192.png">
+<link rel="apple-touch-icon" href="game/icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="game/css/style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3M20.5 12v2.5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M18.5 6.5l1.5-1.5"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2"/><circle cx="16.8" cy="9.2" r="2.6"/><path d="M16.2 14.4c2.6 0 4.4 1.6 4.9 4.4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.6 12 6.2c2.5-1.6 5.5-1.7 8-.7v13c-2.5-1-5.5-.9-8 .7-2.5-1.6-5.5-1.7-8-.7z"/><path d="M12 6.2v13"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M7 11H5.5v9h13v-9H17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2.5 4.5L18 13H5"/></symbol>
+  </defs>
+</svg>
 
-<h1>RACETRACK</h1>
-<p class="sub">The classic paper-and-pencil racing game — now online</p>
+<div id="app">
 
-<!-- ===== LOBBY ===== -->
-<div id="lobby">
-  <p class="rules">
-    Race around an oval track on a grid.<br>
-    Each turn you adjust your velocity by &plusmn;1 in X and/or Y.<br>
-    Momentum carries — plan ahead or crash!
-  </p>
+  <!-- ================= HOME ================= -->
+  <section id="home" class="screen">
+    <header class="hero">
+      <img class="logo" src="game/icons/icon-180.png" alt="" width="72" height="72">
+      <h1>Racetrack</h1>
+      <p>Grid racing, the paper-and-pencil way.</p>
+    </header>
 
-  <div class="modes">
-    <button class="btn btn-red"   onclick="createOnline()">Create Game</button>
-    <button class="btn btn-blue"  onclick="showJoin()">Join Game</button>
-    <button class="btn btn-green" onclick="startLocal()">Local 2-Player</button>
+    <div class="group driver">
+      <span class="avatar" id="avatar"></span>
+      <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Your name" enterkeyhint="done" aria-label="Your name">
+    </div>
+    <div class="swatches" id="colorPick" aria-label="Your colour"></div>
+
+    <div class="label">Play</div>
+    <div class="group list">
+      <button class="row mode" data-mode="host"><span class="tile red"><svg><use href="#i-globe"/></svg></span><span class="txt"><b>Race a friend online</b><small>Open a room and send the link</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="join"><span class="tile blue"><svg><use href="#i-key"/></svg></span><span class="txt"><b>Join with a code</b><small>A friend sent you a code</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="bots"><span class="tile green"><svg><use href="#i-cpu"/></svg></span><span class="txt"><b>Race the computer</b><small>Up to three drivers, three levels</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="trial"><span class="tile amber"><svg><use href="#i-timer"/></svg></span><span class="txt"><b>Time trial</b><small>Beat your best, chase your ghost</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="local"><span class="tile purple"><svg><use href="#i-people"/></svg></span><span class="txt"><b>Pass &amp; play</b><small>Two to four players, one device</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="group list">
+      <button class="row" id="howBtn"><span class="tile grey"><svg><use href="#i-book"/></svg></span><span class="txt"><b>How to play</b></span><svg class="chev"><use href="#i-chev"/></svg></button>
+    </div>
+    <p class="foot">Online races connect your devices directly, using PeerJS’s free servers.</p>
+  </section>
+
+  <!-- ================= JOIN ================= -->
+  <section id="join" class="screen hidden">
+    <nav class="topbar"><button class="back" data-back><svg><use href="#i-back"/></svg>Back</button><h2>Join a race</h2></nav>
+    <div class="group pad-lg center">
+      <label class="label" for="codeIn">Room code</label>
+      <input id="codeIn" class="codein" maxlength="8" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button id="joinBtn" class="btn primary big">Join</button>
+      <p id="joinStatus" class="status"></p>
+    </div>
+  </section>
+
+  <!-- ================= SETUP / LOBBY ================= -->
+  <section id="setup" class="screen hidden">
+    <nav class="topbar"><button class="back" data-back><svg><use href="#i-back"/></svg>Back</button><h2 id="setupTitle">Race</h2></nav>
+
+    <div id="roomBox" class="group room hidden">
+      <div>
+        <div class="label">Room code</div>
+        <div class="code" id="roomCode">·····</div>
+      </div>
+      <div class="roombtns">
+        <button id="shareBtn" class="btn primary"><svg><use href="#i-share"/></svg>Invite</button>
+        <button id="copyBtn" class="btn ghost" aria-label="Copy link"><svg><use href="#i-copy"/></svg></button>
+      </div>
+      <p id="roomStatus" class="status"></p>
+    </div>
+
+    <div class="label">Track</div>
+    <div id="trackList" class="tracks"></div>
+
+    <div class="label">Rules</div>
+    <div class="group list">
+      <div class="row static"><span class="txt"><b>Laps</b></span><div class="seg" id="lapSeg"></div></div>
+      <div class="row static"><span class="txt"><b>Hazards</b><small>Oil slicks and boost pads</small></span><div class="seg" id="hzSeg"></div></div>
+      <div class="row static"><span class="txt"><b>Hints</b><small id="hintNote">Marks the moves that stay on the road</small></span><div class="seg" id="hintSeg"></div></div>
+    </div>
+
+    <div class="label" id="driversTitle">Drivers</div>
+    <ul id="playerList" class="group list players"></ul>
+    <div id="playerBtns" class="addrow"></div>
+    <p id="setupNote" class="status"></p>
+    <div class="dock"><button id="startBtn" class="btn primary big">Start race</button></div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="game" class="screen hidden">
+    <div class="hud">
+      <button id="menuBtn" class="glass icon" aria-label="Menu"><svg><use href="#i-pause"/></svg></button>
+      <div id="standings" class="standings"></div>
+      <button id="zoomBtn" class="glass icon" aria-label="Zoom"><svg><use href="#i-zoom"/></svg></button>
+      <button id="soundBtn" class="glass icon" aria-label="Sound"><svg><use href="#i-sound"/></svg></button>
+    </div>
+    <div class="banner-wrap"><div id="banner" class="banner"></div></div>
+    <div class="playfield">
+      <div id="stage" class="stage">
+        <canvas id="cv"></canvas>
+        <div id="toasts" class="toasts"></div>
+      </div>
+      <div class="controls">
+        <div id="pad" class="pad"></div>
+        <div class="dash">
+          <div><span>Speed</span><b id="dSpeed">0</b></div>
+          <div><span>Lap</span><b id="dLap">1/1</b></div>
+          <div><span>Moves</span><b id="dMoves">0</b></div>
+        </div>
+        <div id="emotes" class="emotes hidden"></div>
+        <button id="takeoverBtn" class="btn ghost small hidden"></button>
+      </div>
+    </div>
+
+    <div id="results" class="overlay hidden">
+      <div class="sheet">
+        <div class="sheet-icon"><svg><use href="#i-flag"/></svg></div>
+        <h2 id="resTitle"></h2>
+        <p id="resSub" class="sub"></p>
+        <ol id="resList" class="reslist"></ol>
+        <div id="resBtns" class="sheet-btns"></div>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay hidden">
+      <div class="sheet">
+        <h2>Paused</h2>
+        <div class="sheet-btns col">
+          <button id="resumeBtn" class="btn primary big">Resume</button>
+          <button id="restartBtn" class="btn ghost big">Restart race</button>
+          <button id="leaveBtn" class="btn ghost big danger">Leave race</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="howto" class="overlay hidden">
+    <div class="sheet tall">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><b>Change your speed by one square</b> at most in each direction per turn: you pick one of <b>9 points</b> around the <b>+</b>, which is where you’d land if you changed nothing.</li>
+        <li><b>Momentum carries.</b> Your move is a straight line and must stay on the road. You can’t stop on another car.</li>
+        <li><b>Crash, and you pay:</b> you stop dead and miss your next turn. With hints on, you only crash when no point is left; with hints off, picking an off-road point crashes you too.</li>
+        <li><b>Start on the line, follow the arrows.</b> First across the line after the last lap wins. Everyone gets the same number of turns; a tie goes to whoever crossed earlier in their move.</li>
+        <li><b>Hazards</b> (optional): oil means no steering on your next move; a boost pad lets you change speed by up to 2.</li>
+        <li><b>Controls:</b> tap a point on the track or use the pad. Keyboard: Q W E / A S D / Z X C.</li>
+      </ol>
+      <div class="sheet-btns"><button class="btn primary big" data-close>Got it</button></div>
+    </div>
   </div>
 
-  <div id="waitBox" class="hidden">
-    <p>Share this code with your friend:</p>
-    <div class="code" id="roomCode" onclick="copyCode()"></div>
-    <p class="status warn" id="waitStatus">Connecting to server&hellip;</p>
+  <div id="notice" class="overlay hidden">
+    <div class="sheet">
+      <h2 id="noticeTitle"></h2>
+      <p id="noticeText"></p>
+      <div id="noticeBtns" class="sheet-btns"></div>
+    </div>
   </div>
-
-  <div id="joinBox" class="hidden">
-    <p>Enter the room code:</p>
-    <input type="text" id="codeIn" maxlength="6" placeholder="CODE"
-           onkeydown="if(event.key==='Enter')joinOnline()">
-    <br><br>
-    <button class="btn btn-blue btn-sm" onclick="joinOnline()">Connect</button>
-    <p class="status" id="joinStatus"></p>
-  </div>
-
-  <details id="howto">
-    <summary>How to play</summary>
-    <ul>
-      <li>You start with <b>velocity (0,0)</b> at the bottom of the track.</li>
-      <li>Each turn, pick one of <b>9 possible moves</b> (green dots). Each adds &plusmn;1 (or 0) to your X and Y velocity.</li>
-      <li>Your new position = old position + new velocity. <b>Momentum carries over!</b></li>
-      <li>You <b>must stay on track</b>. If all 9 options are off-track your velocity resets to zero.</li>
-      <li>Go around the track and <b>reach the top</b>, then return to the <b>finish line</b> at the bottom to win.</li>
-      <li>Race direction is free — you choose the strategy!</li>
-    </ul>
-  </details>
 </div>
 
-<!-- ===== GAME ===== -->
-<div id="game">
-  <div id="turn"></div>
-  <p id="msg"></p>
-  <div id="cWrap"><canvas id="cv"></canvas></div>
-  <div id="info">
-    <div class="ib"><div class="l">Velocity</div><div class="v" id="dVel">(0, 0)</div></div>
-    <div class="ib"><div class="l">Turn</div><div class="v" id="dTurn">0</div></div>
-    <div class="ib"><div class="l">Lap progress</div><div class="v" id="dCp">—</div></div>
-  </div>
-  <button class="btn btn-green btn-sm" id="rematchBtn" onclick="rematch()">Rematch</button>
-</div>
-
-<!-- ===== JS ===== -->
-<script>
-/* =========================================================
-   CONSTANTS
-   ========================================================= */
-const GW = 38, GH = 26, CELL = 20;
-const CX = 19, CY = 13, ERX = 14, ERY = 9, THW = 2.7;
-const FINISH_Y = CY + ERY;           // y = 22  (bottom of ellipse)
-const TOP_THRESHOLD = CY - ERY + 3;  // y <= ~7  (must reach the top zone)
-const COL = ['#ff4444','#4488ff'];
-const NAM = ['Red','Blue'];
-
-/* =========================================================
-   TRACK (precomputed grid)
-   ========================================================= */
-const TG = [];          // TG[y][x] = true/false
-const centerPts = [];
-
-(function buildTrack(){
-  for(let t=0;t<Math.PI*2;t+=0.02)
-    centerPts.push({x:CX+ERX*Math.cos(t), y:CY+ERY*Math.sin(t)});
-  for(let y=0;y<GH;y++){
-    TG[y]=[];
-    for(let x=0;x<GW;x++){
-      let mn=1e9;
-      for(const p of centerPts){ const d=Math.hypot(x-p.x,y-p.y); if(d<mn)mn=d; }
-      TG[y][x]= mn<=THW;
-    }
-  }
-})();
-
-function ok(x,y){ return x>=0&&x<GW&&y>=0&&y<GH&&TG[y][x]; }
-
-/* =========================================================
-   STATE
-   ========================================================= */
-let S=null, me=-1, online=false, local=false, conn=null, peer=null;
-
-function freshState(){
-  // start positions: bottom of ellipse, just below finish
-  const sy = FINISH_Y+1;
-  const cells=[]; for(let x=0;x<GW;x++) if(ok(x,sy)) cells.push(x);
-  const m=Math.floor(cells.length/2);
-  return {
-    p:[
-      {x:cells[m],   y:sy, vx:0,vy:0, trail:[], top:false, done:false},
-      {x:cells[m]-1||cells[m]+1, y:sy, vx:0,vy:0, trail:[], top:false, done:false}
-    ],
-    cur:0, tn:0, winner:-1, over:false
-  };
-}
-
-/* =========================================================
-   CANVAS / RENDER
-   ========================================================= */
-const cv=document.getElementById('cv'), cx=cv.getContext('2d');
-
-function initCv(){
-  cv.width=GW*CELL; cv.height=GH*CELL;
-  fitCv();
-}
-function fitCv(){
-  const mw=window.innerWidth-16;
-  if(cv.width>mw){
-    cv.style.width=mw+'px';
-    cv.style.height=(mw/cv.width*cv.height)+'px';
-  } else { cv.style.width=''; cv.style.height=''; }
-}
-window.addEventListener('resize',fitCv);
-
-function render(){
-  if(!S)return;
-  const W=cv.width, H=cv.height;
-  cx.clearRect(0,0,W,H);
-
-  // grass
-  cx.fillStyle='#2d5a1b'; cx.fillRect(0,0,W,H);
-
-  // track cells
-  for(let y=0;y<GH;y++) for(let x=0;x<GW;x++) if(TG[y][x]){
-    cx.fillStyle='#555'; cx.fillRect(x*CELL,y*CELL,CELL,CELL);
-  }
-
-  // grid lines (subtle)
-  cx.strokeStyle='rgba(255,255,255,.07)'; cx.lineWidth=.5;
-  for(let x=0;x<=GW;x++){cx.beginPath();cx.moveTo(x*CELL,0);cx.lineTo(x*CELL,H);cx.stroke();}
-  for(let y=0;y<=GH;y++){cx.beginPath();cx.moveTo(0,y*CELL);cx.lineTo(W,y*CELL);cx.stroke();}
-
-  // finish line (checkered)
-  for(let x=0;x<GW;x++) if(ok(x,FINISH_Y)){
-    for(let i=0;i<CELL;i+=5) for(let j=0;j<CELL;j+=5){
-      cx.fillStyle=((i/5+j/5)%2===0)?'#fff':'#333';
-      cx.fillRect(x*CELL+i,FINISH_Y*CELL+j,5,5);
-    }
-  }
-
-  // direction arrows
-  cx.fillStyle='rgba(255,255,255,.22)';cx.font='15px sans-serif';cx.textAlign='center';cx.textBaseline='middle';
-  const arrows=[
-    [CX+ERX-1, CY,   '\u2191'],   // right side up
-    [CX,        CY-ERY+1,'\u2190'],// top left
-    [CX-ERX+1, CY,   '\u2193'],   // left side down
-    [CX,        CY+ERY-1,'\u2192'] // bottom right
-  ];
-  for(const[ax,ay,ch] of arrows) if(ok(Math.round(ax),Math.round(ay)))
-    cx.fillText(ch,Math.round(ax)*CELL+CELL/2,Math.round(ay)*CELL+CELL/2);
-
-  // trails
-  for(let pi=0;pi<2;pi++){
-    const pl=S.p[pi], tr=pl.trail;
-    if(tr.length>1){
-      cx.strokeStyle=COL[pi]; cx.lineWidth=2; cx.globalAlpha=.45;
-      cx.beginPath(); cx.moveTo(tr[0].x*CELL+CELL/2,tr[0].y*CELL+CELL/2);
-      for(let i=1;i<tr.length;i++) cx.lineTo(tr[i].x*CELL+CELL/2,tr[i].y*CELL+CELL/2);
-      cx.lineTo(pl.x*CELL+CELL/2,pl.y*CELL+CELL/2);
-      cx.stroke(); cx.globalAlpha=1;
-    }
-    // trail dots
-    for(let i=0;i<tr.length;i++){
-      cx.fillStyle=COL[pi]; cx.globalAlpha=.25+.55*(i/Math.max(tr.length,1));
-      cx.beginPath(); cx.arc(tr[i].x*CELL+CELL/2,tr[i].y*CELL+CELL/2,3,0,6.3); cx.fill();
-    }
-    cx.globalAlpha=1;
-  }
-
-  // possible moves for active player (only if my turn)
-  if(!S.over && myTurn()){
-    const pl=S.p[S.cur];
-    for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){
-      const nx=pl.x+pl.vx+dx, ny=pl.y+pl.vy+dy;
-      const v=ok(nx,ny);
-      cx.fillStyle=v?'rgba(0,240,90,.35)':'rgba(255,60,60,.18)';
-      cx.beginPath(); cx.arc(nx*CELL+CELL/2,ny*CELL+CELL/2,CELL/2-2,0,6.3); cx.fill();
-      if(v){cx.strokeStyle='rgba(0,240,90,.75)';cx.lineWidth=2;
-        cx.beginPath();cx.arc(nx*CELL+CELL/2,ny*CELL+CELL/2,CELL/2-2,0,6.3);cx.stroke();}
-    }
-  }
-
-  // players
-  for(let pi=0;pi<2;pi++){
-    const pl=S.p[pi], px=pl.x*CELL+CELL/2, py=pl.y*CELL+CELL/2;
-    // glow
-    if(pi===S.cur&&!S.over){
-      cx.fillStyle=COL[pi]+'44';
-      cx.beginPath();cx.arc(px,py,CELL/2+5,0,6.3);cx.fill();
-    }
-    cx.fillStyle=COL[pi];
-    cx.beginPath();cx.arc(px,py,CELL/2-1,0,6.3);cx.fill();
-    cx.fillStyle='#fff';cx.font='bold 11px sans-serif';cx.textAlign='center';cx.textBaseline='middle';
-    cx.fillText('P'+(pi+1),px,py);
-    // velocity arrow
-    if(pl.vx||pl.vy){
-      cx.strokeStyle='#fff';cx.lineWidth=1.5;
-      cx.beginPath();cx.moveTo(px,py);cx.lineTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);cx.stroke();
-      // arrowhead
-      const a=Math.atan2(pl.vy,pl.vx);
-      cx.beginPath();
-      cx.moveTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);
-      cx.lineTo(px+pl.vx*CELL*.55-6*Math.cos(a-.4),py+pl.vy*CELL*.55-6*Math.sin(a-.4));
-      cx.moveTo(px+pl.vx*CELL*.55,py+pl.vy*CELL*.55);
-      cx.lineTo(px+pl.vx*CELL*.55-6*Math.cos(a+.4),py+pl.vy*CELL*.55-6*Math.sin(a+.4));
-      cx.stroke();
-    }
-  }
-  updateUI();
-}
-
-/* =========================================================
-   GAME LOGIC
-   ========================================================= */
-function myTurn(){ return local||S.cur===me; }
-
-function doMove(pi,dx,dy){
-  const pl=S.p[pi];
-  pl.trail.push({x:pl.x,y:pl.y});
-  const oldY=pl.y;
-  pl.vx+=dx; pl.vy+=dy;
-  pl.x+=pl.vx; pl.y+=pl.vy;
-
-  // checkpoint: visited the top
-  if(pl.y<=TOP_THRESHOLD) pl.top=true;
-
-  // win: reached finish zone after visiting top
-  if(pl.top && pl.y>=FINISH_Y && ok(pl.x,pl.y)){
-    S.winner=pi; S.over=true;
-    flash(NAM[pi]+' wins the race!');
-    document.getElementById('rematchBtn').style.display='inline-block';
-    render(); updateTurn(); return;
-  }
-
-  S.tn++; S.cur=1-S.cur;
-  fixStuck();
-  render(); updateTurn();
-}
-
-function fixStuck(){
-  const pl=S.p[S.cur];
-  let has=false;
-  for(let dx=-1;dx<=1&&!has;dx++) for(let dy=-1;dy<=1&&!has;dy++)
-    if(ok(pl.x+pl.vx+dx,pl.y+pl.vy+dy)) has=true;
-  if(!has){
-    pl.vx=0; pl.vy=0;
-    flash(NAM[S.cur]+' lost control — velocity reset!');
-  }
-}
-
-/* =========================================================
-   INPUT
-   ========================================================= */
-function clickHandler(ex,ey){
-  if(!S||S.over||!myTurn())return;
-  const r=cv.getBoundingClientRect();
-  const sx=cv.width/r.width, sy=cv.height/r.height;
-  const mx=(ex-r.left)*sx, my=(ey-r.top)*sy;
-  const pl=S.p[S.cur];
-  let best=1e9, bx=null, by=null;
-  for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){
-    const nx=pl.x+pl.vx+dx, ny=pl.y+pl.vy+dy;
-    const d=Math.hypot(mx-nx*CELL-CELL/2, my-ny*CELL-CELL/2);
-    if(d<best&&d<CELL*1.3){best=d;bx=dx;by=dy;}
-  }
-  if(bx===null)return;
-  const nx=pl.x+pl.vx+bx, ny=pl.y+pl.vy+by;
-  if(!ok(nx,ny)){flash("Off track! Pick a green dot.");return;}
-  doMove(S.cur,bx,by);
-  if(online&&conn) conn.send({t:'m',dx:bx,dy:by});
-}
-
-cv.addEventListener('click',e=>clickHandler(e.clientX,e.clientY));
-cv.addEventListener('touchend',e=>{e.preventDefault();const t=e.changedTouches[0];clickHandler(t.clientX,t.clientY);});
-
-/* =========================================================
-   UI HELPERS
-   ========================================================= */
-function updateTurn(){
-  const el=document.getElementById('turn');
-  if(S.over){el.textContent=NAM[S.winner]+' wins!';el.style.background=COL[S.winner];el.style.color='#fff';return;}
-  const c=S.cur;
-  el.textContent=local?NAM[c]+"'s turn":(c===me?'Your turn!':'Waiting for opponent\u2026');
-  el.style.background=COL[c]+'30';el.style.color=COL[c];
-}
-function updateUI(){
-  const pi=local?S.cur:(me>=0?me:0), pl=S.p[pi];
-  document.getElementById('dVel').textContent='('+pl.vx+', '+pl.vy+')';
-  document.getElementById('dTurn').textContent=S.tn;
-  document.getElementById('dCp').textContent=pl.top?'\u2705 Top reached':'\u2B55 Reach the top';
-}
-function flash(m){
-  const el=document.getElementById('msg'); el.textContent=m;
-  setTimeout(()=>{if(el.textContent===m)el.textContent='';},3500);
-}
-
-/* =========================================================
-   NETWORKING (PeerJS)
-   ========================================================= */
-function createOnline(){
-  const code=Math.random().toString(36).substring(2,8).toUpperCase();
-  show('waitBox'); hide('joinBox');
-  document.getElementById('roomCode').textContent=code;
-  me=0; online=true;
-  const ws=document.getElementById('waitStatus');
-
-  peer=new Peer('racetrack-'+code,{debug:0});
-  peer.on('open',()=>{ ws.textContent='Waiting for opponent to join\u2026'; });
-  peer.on('connection',c=>{
-    conn=c;
-    c.on('open',()=>startGame());
-    c.on('data',onRemote);
-    c.on('close',()=>flash('Opponent disconnected'));
-  });
-  peer.on('error',e=>{ ws.textContent='Error: '+e.type; ws.className='status err'; });
-}
-
-function showJoin(){ show('joinBox'); hide('waitBox'); document.getElementById('codeIn').focus(); }
-
-function joinOnline(){
-  const code=document.getElementById('codeIn').value.trim().toUpperCase();
-  const js=document.getElementById('joinStatus');
-  if(code.length<4){js.textContent='Enter a valid code';js.className='status err';return;}
-  js.textContent='Connecting\u2026';js.className='status warn';
-  me=1; online=true;
-  peer=new Peer(undefined,{debug:0});
-  peer.on('open',()=>{
-    conn=peer.connect('racetrack-'+code,{reliable:true});
-    conn.on('open',()=>startGame());
-    conn.on('data',onRemote);
-    conn.on('error',()=>{js.textContent='Failed to connect';js.className='status err';});
-  });
-  peer.on('error',e=>{js.textContent='Error: '+e.type;js.className='status err';});
-}
-
-function onRemote(d){
-  if(d.t==='m') doMove(1-me,d.dx,d.dy);
-  else if(d.t==='re') startRound();
-}
-
-function copyCode(){
-  navigator.clipboard.writeText(document.getElementById('roomCode').textContent)
-    .then(()=>flash('Code copied!'));
-}
-
-/* =========================================================
-   GAME FLOW
-   ========================================================= */
-function startLocal(){ local=true; online=false; me=0; startGame(); }
-function startGame(){ hide('lobby'); document.getElementById('game').style.display='block'; startRound(); }
-function startRound(){
-  S=freshState();
-  document.getElementById('rematchBtn').style.display='none';
-  document.getElementById('msg').textContent='';
-  initCv(); render(); updateTurn();
-}
-function rematch(){ if(online&&conn)conn.send({t:'re'}); startRound(); }
-
-function show(id){document.getElementById(id).classList.remove('hidden');}
-function hide(id){document.getElementById(id).classList.add('hidden');}
-</script>
+<script src="game/vendor/peerjs.min.js"></script>
+<script src="game/js/tracks.js"></script>
+<script src="game/js/engine.js"></script>
+<script src="game/js/ai.js"></script>
+<script src="game/js/net.js"></script>
+<script src="game/js/sound.js"></script>
+<script src="game/js/render.js"></script>
+<script src="game/js/app.js"></script>
 </body>
 </html>

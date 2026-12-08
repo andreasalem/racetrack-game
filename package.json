@@ -1,0 +1,9 @@
+{
+  "name": "racetrack-game",
+  "private": true,
+  "description": "Racetrack: paper-and-pencil racing on a grid",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 -m http.server 8791"
+  }
+}
