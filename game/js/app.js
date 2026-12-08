@@ -14,9 +14,10 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   };
-  const prefs = Object.assign({ name: '', color: RT.COLORS[0], trackId: 'oval', laps: 1, hazards: false, level: 'medium', sound: true, zoom: null }, store.get('rt.prefs', {}));
+  const prefs = Object.assign({ name: '', color: RT.COLORS[0], trackId: 'oval', laps: 1, hazards: false, hints: true, level: 'medium', sound: true, zoom: null }, store.get('rt.prefs', {}));
   const savePrefs = () => store.set('rt.prefs', prefs);
-  const bestKey = (t, l, h) => `rt.best.${t}.${l}.${h ? 1 : 0}`;
+  // no-hint bests are kept apart from hint bests
+  const bestKey = (t, l, h, hints) => `rt.best.${t}.${l}.${h ? 1 : 0}${hints === false ? '.nh' : ''}`;
   function myCid() {
     try {
       let c = sessionStorage.getItem('rt.cid');
@@ -82,12 +83,13 @@
     const b = $('noticeBtns'); b.innerHTML = '';
     for (const [label, fn, cls] of buttons || [['OK', null]]) {
       const btn = document.createElement('button');
-      btn.className = 'btn ' + (cls || ''); btn.textContent = label;
+      btn.className = 'btn ' + (cls || 'primary'); btn.textContent = label;
       btn.onclick = () => { $('notice').classList.add('hidden'); fn && fn(); };
       b.appendChild(btn);
     }
     $('notice').classList.remove('hidden');
   }
+  const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 14);
   const fmtTime = t => (Math.round(t * 10) / 10).toFixed(1);
 
@@ -103,26 +105,37 @@
   /* ================= HOME ================= */
   function initHome() {
     $('nameIn').value = prefs.name;
-    $('nameIn').addEventListener('input', () => { prefs.name = cleanName($('nameIn').value); savePrefs(); });
+    $('nameIn').addEventListener('input', () => { prefs.name = cleanName($('nameIn').value); savePrefs(); paintAvatar(); });
     $('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('nameIn').blur(); });
     $('nameIn').addEventListener('focus', () => setTimeout(() => $('nameIn').select(), 0));   // typing replaces the old name
     const pick = $('colorPick');
     RT.COLORS.forEach(c => {
       const b = document.createElement('button');
       b.className = 'swatch' + (c === prefs.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'colour ' + c);
-      b.onclick = () => { prefs.color = c; savePrefs(); [...pick.children].forEach(x => x.classList.toggle('on', x === b)); RT.sound.play('click'); };
+      b.style.color = c;
+      b.onclick = () => { prefs.color = c; savePrefs(); [...pick.children].forEach(x => x.classList.toggle('on', x === b)); paintAvatar(); RT.sound.play('click'); };
       pick.appendChild(b);
     });
+    paintAvatar();
     document.querySelectorAll('.mode').forEach(b => b.onclick = () => { RT.sound.unlock(); RT.sound.play('click'); pickMode(b.dataset.mode); });
     document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => leave());
+    $('howBtn').onclick = () => { RT.sound.play('click'); $('howto').classList.remove('hidden'); };
+    $('howto').querySelector('[data-close]').onclick = () => $('howto').classList.add('hidden');
+    $('howto').onclick = e => { if (e.target === $('howto')) $('howto').classList.add('hidden'); };
+  }
+
+  function paintAvatar() {
+    const a = $('avatar');
+    a.style.background = prefs.color;
+    a.textContent = (prefs.name || '?').charAt(0).toUpperCase();
   }
 
   function needName() {
     prefs.name = cleanName($('nameIn').value);
     if (prefs.name) { savePrefs(); return false; }
     show('home');
-    const n = $('nameIn'); n.focus(); n.placeholder = 'Type your name first'; n.style.borderColor = '#ff6b6b';
-    setTimeout(() => { n.style.borderColor = ''; }, 1500);
+    const n = $('nameIn'), g = n.closest('.driver'); n.focus(); n.placeholder = 'Type your name first'; g.classList.add('warn');
+    setTimeout(() => g.classList.remove('warn'), 1500);
     return true;
   }
 
@@ -132,7 +145,7 @@
     if (!prefs.name) prefs.name = 'You';
     mode = m;
     const me = { seat: 'L0', name: prefs.name, color: prefs.color, kind: 'human', online: true };
-    lobby = { trackId: prefs.trackId, laps: prefs.laps, hazards: prefs.hazards, phase: 'lobby', players: [me] };
+    lobby = { trackId: prefs.trackId, laps: prefs.laps, hazards: prefs.hazards, hints: prefs.hints !== false, phase: 'lobby', players: [me] };
     if (m === 'bots') lobby.players.push(newBot());
     if (m === 'local') lobby.players.push({ seat: 'L1', name: 'Player 2', color: freeColor(), kind: 'human', online: true });
     showSetup();
@@ -166,7 +179,9 @@
       for (const def of RT.TRACKS) {
         const b = document.createElement('button');
         b.className = 'track'; b.dataset.id = def.id;
-        b.innerHTML = `<canvas width="208" height="128"></canvas><b>${esc(def.name)}</b><small><span>${def.level}</span><span class="best"></span></small>`;
+        const lv = { Easy: 1, Medium: 2, Hard: 3 }[def.level] || 1;
+        b.innerHTML = `<canvas width="208" height="128"></canvas><div class="tn"><b>${esc(def.name)}</b><span class="lvl" title="${def.level}">${[1, 2, 3].map(k => `<i class="${k <= lv ? 'on' : ''}"></i>`).join('')}</span></div><div class="best"></div>`;
+        b.setAttribute('aria-label', `${def.name}, ${def.level}`);
         b.onclick = () => { if (mode === 'client') return; lobby.trackId = def.id; prefs.trackId = def.id; savePrefs(); RT.sound.play('click'); changed(); };
         list.appendChild(b);
         RT.render.thumb(b.querySelector('canvas'), def.id);
@@ -175,11 +190,14 @@
     list.classList.toggle('ro', ro);
     for (const b of list.children) {
       b.classList.toggle('on', b.dataset.id === lobby.trackId);
-      const best = store.get(bestKey(b.dataset.id, lobby.laps, lobby.hazards), null);
-      b.querySelector('.best').textContent = mode === 'trial' && best ? '★ ' + fmtTime(best.time) : '';
+      const best = store.get(bestKey(b.dataset.id, lobby.laps, lobby.hazards, lobby.hints), null);
+      b.querySelector('.best').textContent = mode === 'trial' && best ? 'Best ' + fmtTime(best.time) : '';
+      b.querySelector('.best').classList.toggle('hidden', mode !== 'trial');
     }
     seg('lapSeg', [1, 2, 3].map(n => [n, String(n)]), lobby.laps, v => { lobby.laps = v; prefs.laps = v; savePrefs(); changed(); }, ro);
-    seg('hzSeg', [[false, 'Off'], [true, '🛢️ ⚡ On']], lobby.hazards, v => { lobby.hazards = v; prefs.hazards = v; savePrefs(); changed(); }, ro);
+    seg('hzSeg', [[false, 'Off'], [true, 'On']], lobby.hazards, v => { lobby.hazards = v; prefs.hazards = v; savePrefs(); changed(); }, ro);
+    seg('hintSeg', [[true, 'On'], [false, 'Off']], lobby.hints !== false, v => { lobby.hints = v; prefs.hints = v; savePrefs(); changed(); }, ro);
+    $('hintNote').textContent = lobby.hints !== false ? 'Marks the moves that stay on the road' : 'You judge; off the road, you crash';
 
     // drivers
     $('driversTitle').textContent = mode === 'trial' ? 'Driver' : 'Drivers';
@@ -192,8 +210,8 @@
       else mid = `<span class="nm">${esc(p.name)}${isMe ? ' <span class="tag">(you)</span>' : ''}${p.seat === 'h' && !isMe ? ' <span class="tag">(host)</span>' : ''}${p.online === false ? ' <span class="off">· reconnecting</span>' : ''}</span>`;
       let right = '';
       if (p.kind === 'bot') {
-        right = ro ? `<span class="tag">🤖 ${p.level}</span>`
-          : `<select data-i="${i}">${RT.BOT_LEVELS.map(l => `<option value="${l}"${l === p.level ? ' selected' : ''}>🤖 ${l}</option>`).join('')}</select>`;
+        right = ro ? `<span class="tag">${cap(p.level)}</span>`
+          : `<select data-i="${i}" aria-label="Level">${RT.BOT_LEVELS.map(l => `<option value="${l}"${l === p.level ? ' selected' : ''}>${cap(l)}</option>`).join('')}</select>`;
       }
       const removable = !ro && i > 0 && (p.kind === 'bot' || mode === 'local');
       li.innerHTML = `<span class="dot" style="background:${p.color}"></span>${mid}${right}${removable ? `<button class="x" data-rm="${i}" aria-label="remove">✕</button>` : ''}`;
@@ -207,7 +225,7 @@
     const full = lobby.players.length >= MAX_PLAYERS;
     if (!ro && mode !== 'trial') {
       if (mode === 'local') addBtn(pb, '+ Player', full, () => lobby.players.push({ seat: 'L' + (++seatNo + 1), name: 'Player ' + (lobby.players.length + 1), color: freeColor(), kind: 'human', online: true }));
-      addBtn(pb, '+ Computer', full, () => lobby.players.push(newBot()));
+      addBtn(pb, '+ Computer driver', full, () => lobby.players.push(newBot()));
     }
 
     // start
@@ -218,7 +236,7 @@
     let note = '';
     if (mode === 'host') note = lobby.players.length < 2 ? 'Send the invite. You can also add computer drivers.' : `${lobby.players.length} drivers ready.`;
     if (mode === 'client') note = `Waiting for ${hostName()} to start the race…`;
-    if (mode === 'trial') { const b = store.get(bestKey(lobby.trackId, lobby.laps, lobby.hazards), null); note = b ? `Your best here: ${fmtTime(b.time)} moves. Your ghost races with you.` : 'No time set here yet.'; }
+    if (mode === 'trial') { const b = store.get(bestKey(lobby.trackId, lobby.laps, lobby.hazards, lobby.hints), null); note = b ? `Your best here: ${fmtTime(b.time)} moves. Your ghost races with you.` : 'No time set here yet.'; }
     setStatus('setupNote', note);
   }
 
@@ -247,11 +265,11 @@
 
   /* ================= RACE ================= */
   function startRace() {
-    const cfg = { trackId: lobby.trackId, laps: lobby.laps, hazards: lobby.hazards, players: lobby.players.map(p => ({ name: p.name, color: p.color, kind: p.kind, level: p.level, seat: p.seat })) };
+    const cfg = { trackId: lobby.trackId, laps: lobby.laps, hazards: lobby.hazards, hints: lobby.hints !== false, players: lobby.players.map(p => ({ name: p.name, color: p.color, kind: p.kind, level: p.level, seat: p.seat })) };
     S = RT.newRace(cfg);
     anim = {}; hover = null; pending = false; lastTurnKey = '';
     ghost = null;
-    if (mode === 'trial') { const b = store.get(bestKey(S.trackId, S.laps, S.hazards), null); ghost = b ? b.trail : null; }
+    if (mode === 'trial') { const b = store.get(bestKey(S.trackId, S.laps, S.hazards, S.hints), null); ghost = b ? b.trail : null; }
     lobby.phase = 'race';
     if (mode === 'host') { broadcastLobby(); hostNet.broadcast({ t: 'state', state: S, ev: [{ type: 'start' }] }); }
     enterGame();
@@ -296,7 +314,8 @@
   function choose(ax, ay) {
     if (!canChoose()) return;
     const o = RT.options(S, S.cur).find(q => q.ax === ax && q.ay === ay);
-    if (!o || !o.ok) { haptic('error'); toast('Off the road! Pick a green dot.'); return; }
+    if (!o) return;
+    if (!o.ok && S.hints) { haptic('error'); toast(offText(o)); return; }   // with hints, a bad point is refused
     hover = null; touchPick = null;
     if (mode === 'client') {
       pending = true; clientNet.send({ t: 'move', seq: S.seq, ax, ay });
@@ -304,6 +323,10 @@
       return;
     }
     apply(ax, ay);
+  }
+
+  function offText(o) {
+    return S.players.some((q, j) => j !== S.cur && !q.done && q.x === o.x && q.y === o.y) ? 'Another car is on that point' : 'That point is off the road';
   }
 
   // Referee side (this device or the host): apply the move for the current player.
@@ -321,13 +344,16 @@
     for (const e of events) {
       const p = e.pi != null ? S.players[e.pi] : null, mine = e.pi != null && isMine(e.pi);
       if (e.type === 'move') { RT.sound.play('move'); if (mine) haptic('light'); }
-      if (e.type === 'crash') { RT.sound.play('crash'); haptic('heavy'); toast(`💥 ${p.name} crashed and misses a turn`); }
-      if (e.type === 'stall') toast(`${p.name} is back on track next turn`);
-      if (e.type === 'oil') { RT.sound.play('oil'); toast(`🛢️ ${p.name} hit oil: no steering next move`); }
-      if (e.type === 'boost') { RT.sound.play('boost'); toast(`⚡ ${p.name} boost: ±2 next move`); }
+      if (e.type === 'crash') {
+        RT.sound.play('crash'); haptic('heavy');
+        toast(e.why === 'off' ? `${p.name} went off the road: stopped dead, misses a turn` : `${p.name} has nowhere to go: crashed, misses a turn`);
+      }
+      if (e.type === 'stall') toast(`${p.name} sits out this turn`);
+      if (e.type === 'oil') { RT.sound.play('oil'); toast(`${p.name} hit oil: no steering next move`); }
+      if (e.type === 'boost') { RT.sound.play('boost'); toast(`${p.name} hit a boost: ±2 next move`); }
       if (e.type === 'lap') { RT.sound.play('lap'); toast(`${p.name}: lap ${e.lap}/${S.laps}`); }
-      if (e.type === 'finish') { RT.sound.play('finish'); haptic('success'); toast(`🏁 ${p.name} finishes in ${fmtTime(e.time)} moves`); }
-      if (e.type === 'start') toast(`${RT.getTrack(S.trackId, S.hazards).name} · ${S.laps} lap${S.laps > 1 ? 's' : ''}. Go!`);
+      if (e.type === 'finish') { RT.sound.play('finish'); haptic('success'); toast(`${p.name} finishes in ${fmtTime(e.time)} moves`); }
+      if (e.type === 'start') toast(`${RT.getTrack(S.trackId, S.hazards).name} · ${S.laps} lap${S.laps > 1 ? 's' : ''}${S.hints ? '' : ' · no hints'}. Go!`);
     }
     renderHud();
     if (S.over) { clearTimeout(botTimer); setTimeout(showResults, 900); return; }
@@ -369,16 +395,15 @@
     S.players.forEach((p, i) => {
       const d = box.children[i], online = !lobbyPlayer(p.seat) || lobbyPlayer(p.seat).online !== false;
       d.classList.toggle('cur', i === S.cur && !S.over);
-      const icon = p.done ? '🏁' : p.kind === 'bot' ? '🤖' : p.auto ? '🤖' : !online ? '⚠️' : '';
-      d.querySelector('.t span:first-child').textContent = `${icon}${icon ? ' ' : ''}${p.name}`;
-      d.querySelector('.t span:last-child').textContent = S.laps > 1 ? `L${RT.lapOf(S, i)}/${S.laps}` : `${Math.round(Math.max(0, Math.min(1, p.P / goal)) * 100)}%`;
+      d.querySelector('.t span:first-child').textContent = p.name + (p.auto ? ' (auto)' : !online ? ' (offline)' : '');
+      d.querySelector('.t span:last-child').textContent = p.done ? 'Finished' : p.stall ? 'Out 1 turn' : S.laps > 1 ? `Lap ${RT.lapOf(S, i)}/${S.laps}` : `${Math.round(Math.max(0, Math.min(1, p.P / goal)) * 100)}%`;
       d.querySelector('.bar i').style.width = (Math.max(0, Math.min(1, p.P / goal)) * 100) + '%';
     });
 
     // banner
     const b = $('banner'), cur = S.players[S.cur];
     let text = '', color = cur.color;
-    if (S.over) { text = '🏁 Race over'; color = '#fff'; }
+    if (S.over) { text = 'Race over'; color = '#fff'; }
     else if (pending) text = 'Sending your move…';
     else if (canChoose()) text = mode === 'local' && S.players.filter(p => p.kind === 'human').length > 1 ? `${cur.name}, your move` : 'Your move';
     else if (cur.kind === 'bot' || cur.auto) text = `${cur.name} is thinking…`;
@@ -386,15 +411,16 @@
       const lp = lobbyPlayer(cur.seat);
       text = `Waiting for ${cur.name}` + (lp && lp.online === false ? ' (reconnecting…)' : '…');
     }
-    if (clientNet && !clientNet.connected) { text = 'Connection lost. Reconnecting…'; color = '#ffb020'; }
-    b.textContent = text;
-    b.style.color = color; b.style.background = (color.length === 7 ? color : '#ffffff') + '22';
+    const lost = clientNet && !clientNet.connected;
+    if (lost) { text = 'Connection lost. Reconnecting…'; color = '#ffd60a'; }
+    b.innerHTML = `<i style="background:${color}"></i><span>${esc(text)}</span>`;
+    b.classList.toggle('mine', canChoose()); b.classList.toggle('warn', !!lost);
 
     // takeover for a friend who dropped out (host only)
     const tk = $('takeoverBtn'), lp = lobbyPlayer(cur.seat);
     const showTk = mode === 'host' && !S.over && cur.kind === 'human' && !cur.auto && lp && lp.online === false;
     tk.classList.toggle('hidden', !showTk);
-    if (showTk) tk.textContent = `🤖 Let a bot drive for ${cur.name}`;
+    if (showTk) tk.textContent = `Let the computer drive for ${cur.name}`;
 
     // dashboard
     const vi = viewer(), vp = S.players[vi];
@@ -415,18 +441,18 @@
     pad.style.setProperty('--n', n);
     pad.style.setProperty('--s', n === 5 ? '38px' : '');
     pad.classList.toggle('wait', !active);
-    const sig = (active ? 'a' : 'w') + opts.map(o => o.ok ? 1 : 0).join('') + n;
+    pad.style.setProperty('--pc', p.color);
+    const free = !S.hints;   // no hints: every point looks the same
+    const sig = (active ? 'a' : 'w') + (free ? 'f' : opts.map(o => o.ok ? 1 : 0).join('')) + n + p.color + (p.skid ? 's' : '');
     if (pad.dataset.sig === sig) return;
     pad.dataset.sig = sig; pad.innerHTML = '';
     for (const o of opts) {
       const b = document.createElement('button');
-      if (o.ax === 0 && o.ay === 0) b.innerHTML = '<span class="ctr">' + (p.skid ? 'SKID' : 'KEEP') + '</span>';
-      else {
-        const big = Math.max(Math.abs(o.ax), Math.abs(o.ay)) === 2;
-        b.innerHTML = `<span style="transform:rotate(${GLYPH_ANGLE(o.ax, o.ay)}deg)${big ? ';font-size:1.4em' : ''}">➜</span>`;
-      }
-      b.className = o.ok ? 'ok' : '';
-      b.disabled = !active || !o.ok;
+      const big = Math.max(Math.abs(o.ax), Math.abs(o.ay)) === 2;
+      if (o.ax === 0 && o.ay === 0) b.innerHTML = '<span class="keep">' + (p.skid ? 'SKID' : 'KEEP') + '</span>';
+      else b.innerHTML = `<svg style="transform:rotate(${GLYPH_ANGLE(o.ax, o.ay)}deg)"><use href="#i-arrow"/></svg>`;
+      b.className = (free ? 'free' : o.ok ? 'ok' : '') + (big ? ' big' : '');
+      b.disabled = !active || (!free && !o.ok);
       b.setAttribute('aria-label', `accelerate ${o.ax}, ${o.ay}`);
       b.onclick = () => choose(o.ax, o.ay);
       b.onpointerenter = () => { if (active) hover = { ax: o.ax, ay: o.ay }; };
@@ -436,23 +462,23 @@
   }
 
   function syncButtons() {
-    $('soundBtn').textContent = RT.sound.on ? '🔊' : '🔇';
-    $('zoomBtn').style.background = zoom ? 'var(--card2)' : '';
+    $('soundBtn').innerHTML = `<svg><use href="#i-${RT.sound.on ? 'sound' : 'mute'}"/></svg>`;
+    $('zoomBtn').classList.toggle('on', !!zoom);
   }
 
   /* ---------- results ---------- */
   function showResults() {
     if (!S || !S.over || screen !== 'game') return;
-    const rows = RT.standings(S), medal = ['🥇', '🥈', '🥉', '4'];
+    const rows = RT.standings(S);
     const win = rows[0], winP = S.players[win.pi];
     let title = win.done ? `${winP.name} wins!` : 'Race over';
-    let sub = `${RT.getTrack(S.trackId, S.hazards).name} · ${S.laps} lap${S.laps > 1 ? 's' : ''}${S.hazards ? ' · hazards' : ''}`;
-    if (win.done && isMine(win.pi) && S.players.length > 1 && (isOnline() || S.players.filter(p => p.kind === 'human').length === 1)) title = '🏆 You win!';
+    let sub = `${RT.getTrack(S.trackId, S.hazards).name} · ${S.laps} lap${S.laps > 1 ? 's' : ''}${S.hazards ? ' · hazards' : ''}${S.hints ? '' : ' · no hints'}`;
+    if (win.done && isMine(win.pi) && S.players.length > 1 && (isOnline() || S.players.filter(p => p.kind === 'human').length === 1)) title = 'You win!';
     if (mode === 'trial') {
-      const p = S.players[0], k = bestKey(S.trackId, S.laps, S.hazards), old = store.get(k, null);
+      const p = S.players[0], k = bestKey(S.trackId, S.laps, S.hazards, S.hints), old = store.get(k, null);
       if (!old || p.time < old.time) {
         store.set(k, { time: p.time, trail: p.trail, at: Date.now() });
-        title = old ? '⭐ New best time!' : '⏱️ First time set!';
+        title = old ? 'New best time!' : 'First time set!';
         sub += old ? ` · old best ${fmtTime(old.time)}` : '';
       } else title = `${fmtTime(p.time)} moves`, sub += ` · your best ${fmtTime(old.time)}`;
     }
@@ -462,10 +488,10 @@
     $('resList').innerHTML = rows.map(r => {
       const p = S.players[r.pi];
       const tm = r.done ? `${fmtTime(r.time)} moves` : `${Math.round(r.frac * 100)}% of the race`;
-      return `<li><span class="pl">${r.done ? medal[r.place - 1] || r.place : '–'}</span><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="tm">${tm}${p.crashes ? ` · ${p.crashes}💥` : ''}</span></li>`;
+      return `<li><span class="pl${r.done && r.place <= 3 ? ' p' + r.place : ''}">${r.done ? r.place : '–'}</span><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="tm">${tm}${p.crashes ? `<br>${p.crashes} crash${p.crashes > 1 ? 'es' : ''}` : ''}</span></li>`;
     }).join('');
     const btns = $('resBtns'); btns.innerHTML = '';
-    const add = (label, fn, cls) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; btns.appendChild(b); };
+    const add = (label, fn, cls) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || 'primary'); b.textContent = label; b.onclick = fn; btns.appendChild(b); };
     if (mode === 'client') { add('Leave', () => leave(), 'ghost'); $('resSub').textContent += ` · waiting for ${hostName()}…`; }
     else {
       add('Race again', () => { if (mode === 'host') backToLobby(); else startRace(); });
@@ -511,7 +537,7 @@
   /* ================= ONLINE: HOST ================= */
   function startHost() {
     mode = 'host'; mySeat = 'h'; seatNo = 0;
-    lobby = { trackId: prefs.trackId, laps: prefs.laps, hazards: prefs.hazards, phase: 'lobby', players: [{ seat: 'h', name: prefs.name, color: prefs.color, kind: 'human', online: true }] };
+    lobby = { trackId: prefs.trackId, laps: prefs.laps, hazards: prefs.hazards, hints: prefs.hints !== false, phase: 'lobby', players: [{ seat: 'h', name: prefs.name, color: prefs.color, kind: 'human', online: true }] };
     $('roomCode').textContent = '·····';
     showSetup();
     setStatus('roomStatus', 'Opening a room…');
@@ -697,7 +723,7 @@
     if (e.pointerType === 'touch') return;
     const o = nearestOption(e.clientX, e.clientY, 0.75);
     hover = o ? { ax: o.ax, ay: o.ay } : null;
-    stage.style.cursor = o && o.ok ? 'pointer' : 'default';
+    stage.style.cursor = o && (o.ok || !S.hints) ? 'pointer' : 'default';
   });
   stage.addEventListener('pointerleave', () => { hover = null; });
   stage.addEventListener('pointerup', e => {
@@ -708,7 +734,7 @@
       // small squares on a phone: the first tap selects, the second tap goes
       if (touchPick && touchPick.ax === o.ax && touchPick.ay === o.ay) { choose(o.ax, o.ay); return; }
       touchPick = { ax: o.ax, ay: o.ay }; hover = touchPick;
-      if (o.ok) toast('Tap again to go'); else toast('Off the road! Pick a green dot.');
+      if (o.ok || !S.hints) toast('Tap again to go'); else toast(offText(o));
       return;
     }
     choose(o.ax, o.ay);
@@ -724,7 +750,7 @@
     if (!k || !S) return;
     e.preventDefault();
     const p = S.players[S.cur];
-    if (p.skid && (k[0] || k[1])) { toast('🛢️ Skidding: only KEEP works this move'); return; }
+    if (p.skid && (k[0] || k[1])) { toast('Skidding on oil: only KEEP works this move'); return; }
     choose(k[0], k[1]);
   });
 
@@ -740,7 +766,7 @@
     RT.render.frame({
       state: S, track: T, now, zoom, focus: [fx + vp.vx * 0.5, fy + vp.vy * 0.5],
       options: canChoose() ? RT.options(S, S.cur) : null,
-      hover, ghost, anim, labels: S.players.length > 1
+      hover, ghost, anim, labels: S.players.length > 1, hints: S.hints
     });
   }
   function startLoop() { if (!raf) raf = requestAnimationFrame(loop); }

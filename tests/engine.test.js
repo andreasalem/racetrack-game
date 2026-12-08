@@ -26,14 +26,16 @@ for (const def of RT.TRACKS) {
     assert.ok(worst < 6, `largest jump between neighbours is ${worst.toFixed(2)} cells`);
   });
 
-  test(`track ${def.id}: 4 grid slots, all on the road, behind the line`, () => {
+  test(`track ${def.id}: the start line is vertical and 4 cars start side by side on it`, () => {
     const T = RT.buildTrack(def, true);
-    assert.ok(T.grid.length >= 4, `only ${T.grid.length} grid slots`);
-    for (const [x, y] of T.grid.slice(0, 4)) {
-      assert.ok(RT.isRoad(T, x, y));
-      assert.ok(T.prog[y * T.w + x] > T.L / 2, 'grid slot is past the start line');
-      assert.equal(T.hazard[y * T.w + x], 0, 'hazard on the grid');
-    }
+    assert.equal(T.line.vertical, true, 'start line is not vertical');
+    assert.ok(T.line.cells.every(c => c[0] === T.line.x), 'line is not one straight column');
+    assert.ok(T.line.cells.length >= 4, `line only ${T.line.cells.length} squares wide`);
+    const s = RT.newRace({ trackId: def.id, laps: 1, hazards: true, players: [1, 2, 3, 4].map(i => ({ name: 'P' + i })) });
+    const ys = s.players.map(p => p.y);
+    assert.ok(s.players.every(p => p.x === T.line.x && RT.isRoad(T, p.x, p.y)), 'a car is not on the line');
+    assert.equal(new Set(ys).size, 4, 'two cars on one square');
+    assert.ok(s.players.every(p => T.hazard[p.y * T.w + p.x] === 0), 'hazard on the line');
   });
 
   test(`track ${def.id}: has hazards when they are on, none when off`, () => {
@@ -56,11 +58,12 @@ for (const def of RT.TRACKS) {
   }
 }
 
-test('start: velocity 0, 9 options, first and last player share the front row', () => {
+test('start: velocity 0, 9 options; only squares with another car on them are blocked', () => {
   const s = two();
   const o = RT.options(s, 0);
   assert.equal(o.length, 9);
-  assert.ok(o.every(m => m.ok));
+  const b = s.players[1];
+  assert.ok(o.every(m => m.ok === !(m.x === b.x && m.y === b.y)));
   assert.deepEqual([s.players[0].vx, s.players[0].vy], [0, 0]);
 });
 
@@ -154,6 +157,42 @@ test('hazards: oil locks steering for one move, boost allows ±2', () => {
   assert.equal(RT.options(s, 0).length, 25);
   RT.move(s, 0, 0);
   assert.equal(p.boost, false, 'boost is used up after one move');
+});
+
+test('finish: crossing the line after a full lap finishes; crossing it at the start does not', () => {
+  const s = RT.newRace({ trackId: 'oval', laps: 1, hazards: false, players: [{ name: 'A' }] });
+  const T = RT.getTrack('oval', false), p = s.players[0];
+  const x0 = p.x, y0 = p.y;
+  RT.move(s, 1, 0);                                   // off the line, forwards
+  assert.equal(p.done, false);
+  // put the car just behind the line, a lap's worth of distance later, moving forwards
+  p.x = x0 - 2; p.y = y0; p.vx = 2; p.vy = 0; p.P = T.L - 2;
+  s.cur = 0;
+  const r = RT.move(s, 0, 0);                         // lands exactly on the line: touching counts
+  assert.ok(r.events.some(e => e.type === 'finish'));
+  assert.equal(p.time, p.moves - 1 + 1);
+});
+
+test('no hints: an off-road move is allowed but crashes: you stop and miss a turn', () => {
+  const mk = hints => RT.newRace({ trackId: 'oval', laps: 1, hazards: false, hints, players: [{ name: 'A' }, { name: 'B' }] });
+  const T = RT.getTrack('oval', false);
+  for (const hints of [true, false]) {
+    const s = mk(hints), a = s.players[0];
+    a.vy = 8;                                          // heading straight off the bottom of the track
+    const y0 = a.y;
+    const bad = RT.options(s, 0).find(o => !o.ok);
+    assert.ok(bad, 'expected an off-road option');
+    const r = RT.move(s, bad.ax, bad.ay);
+    if (hints) { assert.equal(r.ok, false, 'with hints an off-road move is refused'); continue; }
+    assert.equal(r.ok, true);
+    assert.ok(r.events.some(e => e.type === 'crash' && e.why === 'off'));
+    assert.deepEqual([a.y, a.vx, a.vy], [y0, 0, 0], 'car stops where it was');
+    assert.ok(RT.isRoad(T, a.x, a.y));
+    RT.move(s, 0, 0);                                  // B
+    assert.equal(s.cur, 1, 'A misses the next turn, so B goes again');
+    assert.equal(a.moves, 2);
+    assert.deepEqual(a.marks, [[a.x, y0]], 'crash spot is marked');
+  }
 });
 
 test('state survives a JSON round trip (it is what goes over the network)', () => {

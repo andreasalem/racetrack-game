@@ -3,7 +3,7 @@
 (function (RT) {
   'use strict';
 
-  const PROTO = 2;              // network protocol version
+  const PROTO = 3;              // network protocol version (3: start line, hints, crash marks)
   const STEP = 0.25;            // centerline sample spacing, in cells
 
   /* ---------------- track building ---------------- */
@@ -95,19 +95,26 @@
 
     const T = { id: def.id, name: def.name, w, h, L, samples, road, prog, inside, theme: def.theme || 'grass', hazards: withHazards };
 
-    // start / finish line at s = 0
+    // start / finish line: straight across the road at the first control point, along a
+    // grid line, the way you draw it on paper. Road running left-right -> the line is vertical.
     const s0 = samples[0];
-    T.line = { x: s0.x, y: s0.y, nx: -s0.ty, ny: s0.tx, tx: s0.tx, ty: s0.ty, hw: s0.hw };
-
-    // start grid: two rows of two, behind the line
-    T.grid = [];
-    const used = new Set();
-    for (const [back, side] of [[1.5, -1], [1.5, 1], [3.5, -1], [3.5, 1], [5.5, -1], [5.5, 1], [1.5, 0], [3.5, 0]]) {
-      const cx = s0.x - s0.tx * back + T.line.nx * side * Math.min(1.2, s0.hw * 0.45);
-      const cy = s0.y - s0.ty * back + T.line.ny * side * Math.min(1.2, s0.hw * 0.45);
-      const gx = Math.round(cx), gy = Math.round(cy), k = gy * w + gx;
-      if (isRoad(T, gx, gy) && !used.has(k)) { used.add(k); T.grid.push([gx, gy]); }
+    const vertical = Math.abs(s0.tx) >= Math.abs(s0.ty);
+    const lx = Math.round(s0.x), ly = Math.round(s0.y);
+    T.line = { vertical, x: lx, y: ly, dir: Math.sign(vertical ? s0.tx : s0.ty) || 1, cells: [] };
+    for (const step of [1, -1]) {
+      for (let k = step === 1 ? 0 : -1; ; k += step) {
+        const cx = vertical ? lx : lx + k, cy = vertical ? ly + k : ly;
+        if (!isRoad(T, cx, cy)) break;
+        T.line.cells.push([cx, cy]);
+      }
     }
+    const across = c => vertical ? c[1] : c[0];
+    T.line.cells.sort((a, b) => across(a) - across(b));
+    T.line.lo = across(T.line.cells[0]); T.line.hi = across(T.line.cells[T.line.cells.length - 1]);
+
+    // everyone starts ON the line, side by side: middle of the road first, then outwards
+    const mid = (T.line.lo + T.line.hi) / 2;
+    T.grid = T.line.cells.slice().sort((a, b) => Math.abs(across(a) - mid) - Math.abs(across(b) - mid) || across(a) - across(b));
 
     // hazards: 1 = oil (no steering next turn), 2 = boost pad (±2 next turn)
     T.hazard = new Uint8Array(w * h);
@@ -149,6 +156,16 @@
     return isRoad(T, x0, y0);
   }
 
+  // If a move from (x0,y0) to (x1,y1) crosses or touches the start/finish line going forward,
+  // returns how far along the move (0..1] that happens; otherwise null.
+  function crossesLine(T, x0, y0, x1, y1) {
+    const Ln = T.line, a0 = Ln.vertical ? x0 : y0, a1 = Ln.vertical ? x1 : y1, c = Ln.vertical ? Ln.x : Ln.y;
+    if (!((a0 - c) * Ln.dir < 0 && (a1 - c) * Ln.dir >= 0)) return null;
+    const t = (c - a0) / (a1 - a0);
+    const at = Ln.vertical ? y0 + (y1 - y0) * t : x0 + (x1 - x0) * t;
+    return at >= Ln.lo - 0.5 && at <= Ln.hi + 0.5 ? t : null;
+  }
+
   // Signed progress along the track between two road cells (shortest way round).
   function progDelta(T, x0, y0, x1, y1) {
     let d = T.prog[y1 * T.w + x1] - T.prog[y0 * T.w + x0];
@@ -159,28 +176,33 @@
 
   /* ---------------- race state ---------------- */
 
-  const COLORS = ['#ff4d4d', '#4d8dff', '#2ec27e', '#f5b700', '#b06bff', '#ff8a3d'];
+  const COLORS = ['#ff453a', '#0a84ff', '#30d158', '#ffd60a', '#bf5af2', '#ff9f0a'];
 
-  // cfg: { trackId, laps, hazards, players: [{ name, color, kind: 'human'|'bot', level, seat }] }
+  // cfg: { trackId, laps, hazards, hints, players: [{ name, color, kind: 'human'|'bot', level, seat }] }
+  // hints: true = only legal moves can be picked; false = you judge, and an off-road move crashes.
   function newRace(cfg) {
     const T = getTrack(cfg.trackId, cfg.hazards);
-    const n = cfg.players.length;
     const players = cfg.players.map((p, i) => {
-      // whoever moves last gets the best grid slot, to balance moving first
-      const [x, y] = T.grid[(n - 1 - i) % T.grid.length];
-      let P = T.prog[y * T.w + x];
-      if (P > T.L / 2) P -= T.L;
+      const [x, y] = T.grid[i % T.grid.length];
       return {
         name: p.name, color: p.color || COLORS[i % COLORS.length], kind: p.kind || 'human',
         level: p.level || 'medium', seat: p.seat ?? String(i), auto: false,
-        x, y, vx: 0, vy: 0, P, trail: [[x, y]], moves: 0, crashes: 0,
+        x, y, vx: 0, vy: 0, P: 0, trail: [[x, y]], moves: 0, crashes: 0, marks: [],
         skid: false, boost: false, stall: 0, done: false, time: null
       };
     });
     return {
-      v: PROTO, trackId: cfg.trackId, laps: cfg.laps || 1, hazards: !!cfg.hazards,
+      v: PROTO, trackId: cfg.trackId, laps: cfg.laps || 1, hazards: !!cfg.hazards, hints: cfg.hints !== false,
       players, cur: 0, round: 1, finishing: false, over: false, seq: 0
     };
+  }
+
+  // A crash: the car stops dead where it is, loses this turn and misses the next one.
+  function crash(p, pi, events, why) {
+    p.vx = 0; p.vy = 0; p.skid = false; p.boost = false;
+    p.moves++; p.crashes++; p.stall = 1;
+    p.trail.push([p.x, p.y]); p.marks.push([p.x, p.y]);
+    events.push({ type: 'crash', pi, why });
   }
 
   function target(state) { return state.laps * getTrack(state.trackId, state.hazards).L; }
@@ -208,9 +230,17 @@
     if (state.over) return { ok: false, events: [] };
     const pi = state.cur, p = state.players[pi];
     const opt = options(state, pi).find(o => o.ax === ax && o.ay === ay);
-    if (!opt || !opt.ok) return { ok: false, events: [] };
+    if (!opt) return { ok: false, events: [] };
     const T = getTrack(state.trackId, state.hazards), events = [];
-    const before = p.P;
+    if (!opt.ok) {
+      if (state.hints) return { ok: false, events: [] };
+      // no hints: you picked a move that leaves the road (or hits a car), so you crash
+      crash(p, pi, events, 'off');
+      advance(state, events);
+      state.seq++;
+      return { ok: true, events };
+    }
+    const before = p.P, x0 = p.x, y0 = p.y;
     p.P += progDelta(T, p.x, p.y, opt.x, opt.y);
     p.vx += ax; p.vy += ay; p.x = opt.x; p.y = opt.y;
     p.trail.push([p.x, p.y]);
@@ -220,14 +250,17 @@
     if (hz === 1) { p.skid = true; events.push({ type: 'oil', pi }); }
     if (hz === 2) { p.boost = true; events.push({ type: 'boost', pi }); }
     events.unshift({ type: 'move', pi, ax, ay });
-    const goal = target(state);
-    if (!p.done && p.P >= goal) {
-      const t = (goal - before) / (p.P - before);
-      p.done = true; p.time = Math.round((p.moves - 1 + t) * 1000) / 1000;
+    // crossing the line: which lap was just completed, judged by distance covered
+    const t = crossesLine(T, x0, y0, p.x, p.y);
+    let lapsDone = t == null ? 0 : Math.round((before + (p.P - before) * t) / T.L);
+    let ft = t;
+    if (t == null && p.P >= target(state) + T.L / 4) { lapsDone = state.laps; ft = 1; }   // safety net
+    if (!p.done && lapsDone >= state.laps) {
+      p.done = true; p.time = Math.round((p.moves - 1 + ft) * 1000) / 1000;
       state.finishing = true;
       events.push({ type: 'finish', pi, time: p.time });
-    } else if (state.laps > 1 && Math.floor(before / T.L) < Math.floor(p.P / T.L) && p.P > 0) {
-      events.push({ type: 'lap', pi, lap: Math.floor(p.P / T.L) + 1 });
+    } else if (lapsDone >= 1) {
+      events.push({ type: 'lap', pi, lap: lapsDone + 1 });
     }
     advance(state, events);
     state.seq++;
@@ -253,11 +286,7 @@
         continue;
       }
       if (canMove(state, next)) return;
-      // crash: the car stops dead, loses this turn and misses the next one
-      p.vx = 0; p.vy = 0; p.skid = false; p.boost = false;
-      p.moves++; p.crashes++; p.stall = 1;
-      p.trail.push([p.x, p.y]);
-      events.push({ type: 'crash', pi: next });
+      crash(p, next, events, 'stuck');            // no legal move at all
     }
     if (state.players.every(p => p.done)) { state.over = true; events.push({ type: 'over' }); }
   }
@@ -273,8 +302,8 @@
 
   function lapOf(state, pi) {
     const T = getTrack(state.trackId, state.hazards), p = state.players[pi];
-    return Math.min(state.laps, Math.max(1, Math.floor(p.P / T.L) + 1));
+    return Math.min(state.laps, Math.max(1, Math.floor((p.P + 0.5) / T.L) + 1));
   }
 
-  Object.assign(RT, { PROTO, COLORS, getTrack, buildTrack, isRoad, segmentOk, progDelta, newRace, options, canMove, move, standings, lapOf, target });
+  Object.assign(RT, { PROTO, COLORS, getTrack, buildTrack, isRoad, segmentOk, crossesLine, progDelta, newRace, options, canMove, move, standings, lapOf, target });
 })(globalThis.RT || (globalThis.RT = {}));

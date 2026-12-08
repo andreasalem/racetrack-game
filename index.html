@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14142b">
+<meta name="theme-color" content="#0b0c10">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="Racetrack: the paper-and-pencil racing game on a grid. Race friends online, the computer, or your own best time.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Racetrack">
 <title>Racetrack</title>
 <link rel="icon" href="game/icons/icon-192.png">
@@ -15,95 +17,110 @@
 <link rel="stylesheet" href="game/css/style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17.5 12v3M20.5 12v2.5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M18.5 6.5l1.5-1.5"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5.2 6-5.2s5.4 1.9 6 5.2"/><circle cx="16.8" cy="9.2" r="2.6"/><path d="M16.2 14.4c2.6 0 4.4 1.6 4.9 4.4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.6 12 6.2c2.5-1.6 5.5-1.7 8-.7v13c-2.5-1-5.5-.9-8 .7-2.5-1.6-5.5-1.7-8-.7z"/><path d="M12 6.2v13"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M7 11H5.5v9h13v-9H17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2.5 4.5L18 13H5"/></symbol>
+  </defs>
+</svg>
+
 <div id="app">
 
   <!-- ================= HOME ================= -->
   <section id="home" class="screen">
-    <header class="brand">
-      <h1>RACETRACK</h1>
-      <p>Paper-and-pencil racing on a grid. Momentum is everything.</p>
+    <header class="hero">
+      <img class="logo" src="game/icons/icon-180.png" alt="" width="72" height="72">
+      <h1>Racetrack</h1>
+      <p>Grid racing, the paper-and-pencil way.</p>
     </header>
 
-    <div class="card you">
-      <label for="nameIn">Your name</label>
-      <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Type your name" enterkeyhint="done">
-      <div class="swatches" id="colorPick" aria-label="Your colour"></div>
+    <div class="group driver">
+      <span class="avatar" id="avatar"></span>
+      <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Your name" enterkeyhint="done" aria-label="Your name">
     </div>
+    <div class="swatches" id="colorPick" aria-label="Your colour"></div>
 
-    <div class="modes">
-      <button class="mode" data-mode="host"><em>🌐</em><b>Race a friend online</b><span>Open a room and send the link</span></button>
-      <button class="mode" data-mode="join"><em>🔑</em><b>Join with a code</b><span>Your friend sent you a code</span></button>
-      <button class="mode" data-mode="bots"><em>🤖</em><b>Race the computer</b><span>Up to 3 computer drivers, 3 levels</span></button>
-      <button class="mode" data-mode="trial"><em>⏱️</em><b>Time trial</b><span>Beat your best and chase your ghost</span></button>
-      <button class="mode" data-mode="local"><em>👥</em><b>Pass &amp; play</b><span>2–4 players on this device</span></button>
+    <div class="label">Play</div>
+    <div class="group list">
+      <button class="row mode" data-mode="host"><span class="tile red"><svg><use href="#i-globe"/></svg></span><span class="txt"><b>Race a friend online</b><small>Open a room and send the link</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="join"><span class="tile blue"><svg><use href="#i-key"/></svg></span><span class="txt"><b>Join with a code</b><small>A friend sent you a code</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="bots"><span class="tile green"><svg><use href="#i-cpu"/></svg></span><span class="txt"><b>Race the computer</b><small>Up to three drivers, three levels</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="trial"><span class="tile amber"><svg><use href="#i-timer"/></svg></span><span class="txt"><b>Time trial</b><small>Beat your best, chase your ghost</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
+      <button class="row mode" data-mode="local"><span class="tile purple"><svg><use href="#i-people"/></svg></span><span class="txt"><b>Pass &amp; play</b><small>Two to four players, one device</small></span><svg class="chev"><use href="#i-chev"/></svg></button>
     </div>
-
-    <details class="card howto">
-      <summary>How to play</summary>
-      <ul>
-        <li>Every turn you change your speed by <b>at most one square</b> in each direction: pick one of the <b>9 green dots</b>.</li>
-        <li>Your car <b>keeps its speed</b>. The <b>+</b> shows where you go if you change nothing.</li>
-        <li>Your move is a straight line and it <b>must stay on the road</b>. You cannot stop on another car.</li>
-        <li>No green dot left? You <b>crash</b>: you stop dead and miss a turn. Brake before the bends!</li>
-        <li>Follow the arrows. First across the line after the last lap wins. Everyone gets the same number of turns; a tie goes to whoever crossed earlier in their last move.</li>
-        <li><b>Hazards</b> (optional): 🛢️ oil means no steering on your next move; ⚡ a boost pad lets you change speed by up to 2 on your next move.</li>
-        <li>Controls: tap a green dot, or use the pad. Keyboard: <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> / <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd>.</li>
-      </ul>
-    </details>
-    <p class="foot">Online play connects your devices directly, through PeerJS's free servers.</p>
+    <div class="group list">
+      <button class="row" id="howBtn"><span class="tile grey"><svg><use href="#i-book"/></svg></span><span class="txt"><b>How to play</b></span><svg class="chev"><use href="#i-chev"/></svg></button>
+    </div>
+    <p class="foot">Online races connect your devices directly, using PeerJS’s free servers.</p>
   </section>
 
   <!-- ================= JOIN ================= -->
   <section id="join" class="screen hidden">
-    <div class="topbar"><button class="back" data-back>‹ Back</button><h2>Join a race</h2></div>
-    <div class="card center">
-      <label for="codeIn">Room code</label>
+    <nav class="topbar"><button class="back" data-back><svg><use href="#i-back"/></svg>Back</button><h2>Join a race</h2></nav>
+    <div class="group pad-lg center">
+      <label class="label" for="codeIn">Room code</label>
       <input id="codeIn" class="codein" maxlength="8" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
-      <button id="joinBtn" class="btn big">Join</button>
+      <button id="joinBtn" class="btn primary big">Join</button>
       <p id="joinStatus" class="status"></p>
     </div>
   </section>
 
   <!-- ================= SETUP / LOBBY ================= -->
   <section id="setup" class="screen hidden">
-    <div class="topbar"><button class="back" data-back>‹ Back</button><h2 id="setupTitle">Race</h2></div>
+    <nav class="topbar"><button class="back" data-back><svg><use href="#i-back"/></svg>Back</button><h2 id="setupTitle">Race</h2></nav>
 
-    <div id="roomBox" class="card room hidden">
+    <div id="roomBox" class="group room hidden">
       <div>
-        <div class="lbl">Room code</div>
+        <div class="label">Room code</div>
         <div class="code" id="roomCode">·····</div>
       </div>
       <div class="roombtns">
-        <button id="shareBtn" class="btn">Send invite</button>
-        <button id="copyBtn" class="btn ghost">Copy link</button>
+        <button id="shareBtn" class="btn primary"><svg><use href="#i-share"/></svg>Invite</button>
+        <button id="copyBtn" class="btn ghost" aria-label="Copy link"><svg><use href="#i-copy"/></svg></button>
       </div>
       <p id="roomStatus" class="status"></p>
     </div>
 
-    <h3>Track</h3>
+    <div class="label">Track</div>
     <div id="trackList" class="tracks"></div>
 
-    <div class="opts">
-      <div class="opt"><span class="lbl">Laps</span><div class="seg" id="lapSeg"></div></div>
-      <div class="opt"><span class="lbl">Hazards</span><div class="seg" id="hzSeg"></div></div>
+    <div class="label">Rules</div>
+    <div class="group list">
+      <div class="row static"><span class="txt"><b>Laps</b></span><div class="seg" id="lapSeg"></div></div>
+      <div class="row static"><span class="txt"><b>Hazards</b><small>Oil slicks and boost pads</small></span><div class="seg" id="hzSeg"></div></div>
+      <div class="row static"><span class="txt"><b>Hints</b><small id="hintNote">Marks the moves that stay on the road</small></span><div class="seg" id="hintSeg"></div></div>
     </div>
 
-    <h3 id="driversTitle">Drivers</h3>
-    <ul id="playerList" class="players"></ul>
-    <div id="playerBtns" class="row"></div>
+    <div class="label" id="driversTitle">Drivers</div>
+    <ul id="playerList" class="group list players"></ul>
+    <div id="playerBtns" class="addrow"></div>
     <p id="setupNote" class="status"></p>
-    <button id="startBtn" class="btn big go">Start race</button>
+    <div class="dock"><button id="startBtn" class="btn primary big">Start race</button></div>
   </section>
 
   <!-- ================= GAME ================= -->
   <section id="game" class="screen hidden">
     <div class="hud">
-      <button id="menuBtn" class="icon" aria-label="Menu">☰</button>
+      <button id="menuBtn" class="glass icon" aria-label="Menu"><svg><use href="#i-pause"/></svg></button>
       <div id="standings" class="standings"></div>
-      <button id="zoomBtn" class="icon" aria-label="Zoom">🔍</button>
-      <button id="soundBtn" class="icon" aria-label="Sound">🔊</button>
+      <button id="zoomBtn" class="glass icon" aria-label="Zoom"><svg><use href="#i-zoom"/></svg></button>
+      <button id="soundBtn" class="glass icon" aria-label="Sound"><svg><use href="#i-sound"/></svg></button>
     </div>
-    <div id="banner" class="banner"></div>
+    <div class="banner-wrap"><div id="banner" class="banner"></div></div>
     <div class="playfield">
       <div id="stage" class="stage">
         <canvas id="cv"></canvas>
@@ -123,30 +140,46 @@
 
     <div id="results" class="overlay hidden">
       <div class="sheet">
+        <div class="sheet-icon"><svg><use href="#i-flag"/></svg></div>
         <h2 id="resTitle"></h2>
         <p id="resSub" class="sub"></p>
         <ol id="resList" class="reslist"></ol>
-        <div id="resBtns" class="row"></div>
+        <div id="resBtns" class="sheet-btns"></div>
       </div>
     </div>
 
     <div id="menu" class="overlay hidden">
       <div class="sheet">
         <h2>Paused</h2>
-        <div class="col">
-          <button id="resumeBtn" class="btn big">Resume</button>
-          <button id="restartBtn" class="btn ghost">Restart race</button>
-          <button id="leaveBtn" class="btn ghost danger">Leave race</button>
+        <div class="sheet-btns col">
+          <button id="resumeBtn" class="btn primary big">Resume</button>
+          <button id="restartBtn" class="btn ghost big">Restart race</button>
+          <button id="leaveBtn" class="btn ghost big danger">Leave race</button>
         </div>
       </div>
     </div>
   </section>
 
+  <div id="howto" class="overlay hidden">
+    <div class="sheet tall">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><b>Change your speed by one square</b> at most in each direction per turn: you pick one of <b>9 points</b> around the <b>+</b>, which is where you’d land if you changed nothing.</li>
+        <li><b>Momentum carries.</b> Your move is a straight line and must stay on the road. You can’t stop on another car.</li>
+        <li><b>Crash, and you pay:</b> you stop dead and miss your next turn. With hints on, you only crash when no point is left; with hints off, picking an off-road point crashes you too.</li>
+        <li><b>Start on the line, follow the arrows.</b> First across the line after the last lap wins. Everyone gets the same number of turns; a tie goes to whoever crossed earlier in their move.</li>
+        <li><b>Hazards</b> (optional): oil means no steering on your next move; a boost pad lets you change speed by up to 2.</li>
+        <li><b>Controls:</b> tap a point on the track or use the pad. Keyboard: Q W E / A S D / Z X C.</li>
+      </ol>
+      <div class="sheet-btns"><button class="btn primary big" data-close>Got it</button></div>
+    </div>
+  </div>
+
   <div id="notice" class="overlay hidden">
     <div class="sheet">
       <h2 id="noticeTitle"></h2>
       <p id="noticeText"></p>
-      <div id="noticeBtns" class="row"></div>
+      <div id="noticeBtns" class="sheet-btns"></div>
     </div>
   </div>
 </div>

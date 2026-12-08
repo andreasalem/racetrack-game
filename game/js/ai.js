@@ -34,7 +34,7 @@
   function botMove(state, level) {
     const L = LEVELS[level] || LEVELS.medium;
     const pi = state.cur, p = state.players[pi];
-    const T = RT.getTrack(state.trackId, state.hazards), goal = RT.target(state);
+    const T = RT.getTrack(state.trackId, state.hazards);
     const blocked = new Set();
     state.players.forEach((q, j) => { if (j !== pi && !q.done) blocked.add(q.y * T.w + q.x); });
     const rand = rng(state.seq * 7919 + pi * 104729 + 17);
@@ -49,8 +49,9 @@
         // crash: lose a turn and all speed; the penalty stands for the speed you must build again
         if (!kids.length) kids = [{ ...st, vx: 0, vy: 0, skid: false, boost: false, wait: 1, pen: st.pen + CRASH_PENALTY }];
         for (const k of kids) {
-          if (k.P >= goal) {
-            const t = d - 1 + (goal - st.P) / (k.P - st.P);
+          const c = RT.crossesLine(T, st.x, st.y, k.x, k.y);
+          if (c != null && Math.round((st.P + (k.P - st.P) * c) / T.L) >= state.laps) {
+            const t = d - 1 + c;                  // crosses the finish line on this move
             if (!best || t < best.time) best = { first: k.first, time: t };
             continue;
           }

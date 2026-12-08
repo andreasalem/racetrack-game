@@ -17,9 +17,14 @@
 - Bundle ID `io.github.andreasalem.racetrack` (permanent once registered in App Store Connect). iPhone only, iOS 17+.
 - PeerJS 1.5.5 is vendored in `game/vendor/` (no CDN at run time). Its default config already includes PeerJS's
   free public TURN relays (EU + US), so no TURN sign-up was added.
-- A crash costs two turns (the crash and the next one), so crashing is never faster than braking.
-- Room codes are 5 characters without look-alikes (no 0/O, 1/I). Protocol version 2; mismatched versions are told to update.
-- Start grid: whoever moves last gets the best slot, to balance moving first.
+- A crash (velocity reset) costs two turns: the crash and the next one, so crashing is never faster than braking.
+  The crash spot is marked on the track. (2026-12-08: asked for "a penalty if I use velocity reset".)
+- Hints on/off is a race rule, chosen in setup like laps and hazards; time-trial bests are kept apart for each.
+  Off: an off-road pick is a crash (as on paper), rather than being refused.
+- Start: one straight vertical line across the road (every track starts on a left-right straight); all cars start
+  side by side on it, middle of the road first. The finish is crossing that line after a full lap.
+- Look: dark, iOS-style grouped lists, SF system font, line icons (no emoji in the interface).
+- Room codes are 5 characters without look-alikes (no 0/O, 1/I). Protocol version 3; mismatched versions are told to update.
 
 ## Open
 - Apple Developer account: not signed in to Xcode on this Mac as of 2026-12-08; needed for TestFlight.

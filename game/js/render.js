@@ -95,15 +95,18 @@
       if (!road(x + 1, y)) g.fillRect((x + 1) * B - K, y * B, K, B);
     }
 
-    // start / finish: chequered squares on the road cells across the line
-    for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) {
-      if (!road(x, y)) continue;
-      const p = T.prog[y * T.w + x], d = Math.min(p, T.L - p);
-      if (d >= 0.55) continue;
-      const q = B / 4;
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-        g.fillStyle = (i + j) % 2 ? '#111' : '#fff';
-        g.fillRect(x * B + i * q, y * B + j * q, q, q);
+    // start / finish: one straight chequered line across the road, through the points
+    // the cars start on, like the line you rule on paper
+    {
+      const Ln = T.line, q = B / 5, thick = 2 * q;
+      const a0 = (Ln.lo - 0.5) * B, a1 = (Ln.hi + 0.5) * B;
+      const c0 = ((Ln.vertical ? Ln.x : Ln.y) + 0.5) * B - thick / 2;
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      if (Ln.vertical) g.fillRect(c0 - 2, a0, thick + 4, a1 - a0); else g.fillRect(a0, c0 - 2, a1 - a0, thick + 4);
+      for (let i = 0; i * q < a1 - a0; i++) for (let j = 0; j < 2; j++) {
+        g.fillStyle = (i + j) % 2 ? '#15161a' : '#f4f5f7';
+        const len = Math.min(q, a1 - a0 - i * q);
+        if (Ln.vertical) g.fillRect(c0 + j * q, a0 + i * q, q, len); else g.fillRect(a0 + i * q, c0 + j * q, len, q);
       }
     }
 
@@ -170,7 +173,7 @@
     return { x: (clientX - r.left - cam.ox) / cam.c - 0.5, y: (clientY - r.top - cam.oy) / cam.c - 0.5 };
   };
 
-  function car(x, y, ang, color, label, glow, t) {
+  function car(x, y, ang, color, label, glow, t, side) {
     const c = cam.c, px = cam.ox + (x + 0.5) * c, py = cam.oy + (y + 0.5) * c;
     if (glow) {
       ctx.fillStyle = color + '55';
@@ -188,7 +191,10 @@
     if (label && c >= 12) {
       ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(c * 0.42)}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3; ctx.strokeText(label, px, py - c * 0.85); ctx.fillText(label, px, py - c * 0.85);
+      // above the car, or beside it when another car sits right above
+      const lx = side ? px - c * 0.62 : px, ly = side ? py : py - c * 0.85;
+      if (side) ctx.textAlign = 'right';
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3; ctx.strokeText(label, lx, ly); ctx.fillText(label, lx, ly);
     }
   }
 
@@ -211,7 +217,7 @@
     ctx.restore();
   }
 
-  // G: { state, track, now, focus: [x, y], zoom, options, hover, ghost, anim, labels }
+  // G: { state, track, now, focus: [x, y], zoom, options, hover, ghost, anim, labels, hints }
   R.frame = G => {
     if (!ctx || !G.state) return;
     const T = G.track, S = G.state;
@@ -234,15 +240,29 @@
 
     S.players.forEach((p, i) => trail(p.trail.concat([[p.x, p.y]]), p.color, i === S.cur ? 0.75 : 0.5));
 
+    // where cars crashed: a small burst in the driver's colour
+    for (const p of S.players) for (const [x, y] of p.marks || []) {
+      const [cx, cy] = P(x, y), r = cam.c * 0.42;
+      ctx.save(); ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(1.5, cam.c * 0.09); ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.2, r0 = k % 2 ? r * 0.55 : r * 0.35; ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * (k % 2 ? r * 0.85 : r), cy + Math.sin(a) * (k % 2 ? r * 0.85 : r)); }
+      ctx.stroke(); ctx.restore();
+    }
+
     // move choices for a player choosing here
     if (G.options) {
-      const p = S.players[S.cur], c = cam.c;
+      const p = S.players[S.cur], c = cam.c, hints = G.hints !== false;
       const [mx, my] = P(p.x + p.vx, p.y + p.vy);
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(mx - c * 0.25, my); ctx.lineTo(mx + c * 0.25, my); ctx.moveTo(mx, my - c * 0.25); ctx.lineTo(mx, my + c * 0.25); ctx.stroke();
       for (const o of G.options) {
         const [ox, oy] = P(o.x, o.y), hov = G.hover && G.hover.ax === o.ax && G.hover.ay === o.ay;
-        if (o.ok) {
+        if (!hints) {
+          // no hints: every point looks the same, on the road or not
+          ctx.fillStyle = hov ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.14)';
+          ctx.beginPath(); ctx.arc(ox, oy, c * (hov ? 0.42 : 0.3), 0, 7); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(1.5, c * 0.07); ctx.stroke();
+        } else if (o.ok) {
           ctx.fillStyle = hov ? 'rgba(80,255,140,.75)' : 'rgba(60,230,120,.38)';
           ctx.beginPath(); ctx.arc(ox, oy, c * (hov ? 0.46 : 0.38), 0, 7); ctx.fill();
           ctx.strokeStyle = 'rgba(160,255,190,.95)'; ctx.lineWidth = Math.max(1.5, c * 0.08); ctx.stroke();
@@ -255,7 +275,7 @@
       if (G.hover) {
         const o = G.options.find(q => q.ax === G.hover.ax && q.ay === G.hover.ay);
         if (o) {
-          ctx.strokeStyle = o.ok ? 'rgba(160,255,190,.9)' : 'rgba(255,90,90,.8)'; ctx.lineWidth = Math.max(2, c * 0.1); ctx.setLineDash([c * 0.2, c * 0.15]);
+          ctx.strokeStyle = !hints ? 'rgba(255,255,255,.85)' : o.ok ? 'rgba(160,255,190,.9)' : 'rgba(255,90,90,.8)'; ctx.lineWidth = Math.max(2, c * 0.1); ctx.setLineDash([c * 0.2, c * 0.15]);
           ctx.beginPath(); ctx.moveTo(...P(p.x, p.y)); ctx.lineTo(...P(o.x, o.y)); ctx.stroke(); ctx.setLineDash([]);
         }
       }
@@ -275,7 +295,8 @@
         const k = p.y * T.w + p.x, s = T.samples[Math.floor(Math.max(0, T.prog[k]) / 0.25) % T.samples.length];
         ang = Math.atan2(s.ty, s.tx);
       }
-      car(x, y, ang, p.color, G.labels ? p.name.slice(0, 10) : '', i === S.cur && !S.over, G.now);
+      const crowded = S.players.some((q, j) => j !== i && Math.abs(q.x - p.x) < 1 && q.y >= p.y - 1.5 && q.y < p.y);
+      car(x, y, ang, p.color, G.labels ? p.name.slice(0, 10) : '', i === S.cur && !S.over, G.now, crowded);
     });
   };
 

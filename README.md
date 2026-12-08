@@ -16,13 +16,17 @@ so brake before the bends or crash.
 | 👥 Pass & play | 2–4 players (and computer drivers) on one device. |
 
 Every mode: 6 tracks (Oval, Kidney Bean, Lac Léman, City Blocks, Grand Prix, Alpine Pass), 1–3 laps,
-hazards on or off (🛢️ oil: no steering next move; ⚡ boost pad: change speed by up to 2 next move).
+hints on or off (on: the points that stay on the road are marked and only those can be picked; off: all 9 points
+look the same and you judge the road yourself), hazards on or off (🛢️ oil: no steering next move; ⚡ boost pad: change speed by up to 2 next move).
 In online races there are emoji reactions, and the host can let a computer drive for a friend whose connection dropped.
 
 ## Rules (as the engine applies them)
+- Everyone starts side by side on the start line, a straight vertical line across the road, like on paper.
 - A move is a straight line that must stay on the road; you cannot stop on another car.
-- No legal move left: you crash, stop dead, and miss your next turn too (so crashing is never a cheap brake).
-- Laps count only in the direction of the arrows. When someone finishes, the round is completed so everyone has had
+- Crash = your speed is reset: you stop dead where you are, the spot is marked, and you miss your next turn too
+  (so a crash is never a cheap brake). With hints on you crash only when no point is left; with hints off,
+  picking a point off the road (or on a car) is a crash as well.
+- A lap counts when you cross the start line going the way of the arrows, after driving the whole lap. When someone finishes, the round is completed so everyone has had
   the same number of turns; finish times are fractional (how far into the last move you crossed the line).
 
 ## How online play works
